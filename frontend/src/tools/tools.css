@@ -64,6 +64,72 @@
 .holiday-list .is-weekend .holiday-name {
   color: #4a505e;
 }
+.holiday-calendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 18px 16px;
+  margin: 14px 0 0;
+  padding: 0 24px;
+}
+.holiday-month h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+.holiday-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.holiday-weekday {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.holiday-day {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 6px;
+  color: #3d4250;
+}
+.holiday-day.is-weekend {
+  color: #8a8f9c;
+}
+.holiday-day.is-past {
+  opacity: 0.55;
+}
+.holiday-day.is-holiday {
+  background: #f76707;
+  color: #fff;
+  font-weight: 650;
+  cursor: help;
+}
+.holiday-day.is-holiday.is-weekend {
+  background: color-mix(in srgb, #f76707 22%, #fff);
+  color: #a04300;
+}
+.holiday-month-names {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  color: #3d4250;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.holiday-month-names b {
+  display: inline-block;
+  min-width: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.holiday-day.is-today {
+  box-shadow: inset 0 0 0 2px #191c24;
+}
 
 /* Net salary */
 .salary-form {
@@ -185,6 +251,7 @@
     margin-inline: 20px;
   }
   .holiday-list,
+  .holiday-calendar,
   .salary-form {
     padding-inline: 20px;
   }
