@@ -36,6 +36,8 @@ final class NatureConstants {
     static final int MAX_SEARCH_BYTES = 512 * 1024;
     /** Sites checked in one run, so that the job does not hold the scheduler for long. */
     static final int PHOTO_BATCH = 50;
+    /** Commons search is sometimes "too busy"; a request is tried this many times before the run ends. */
+    static final int PHOTO_ATTEMPTS = 4;
     static final Duration PHOTO_RECHECK_AFTER = Duration.ofDays(30);
 
     static final String SOURCE_NAME = "Department of Forests";

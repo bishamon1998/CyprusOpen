@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Testcontainers
 class NatureApiIT {
     static final AtomicReference<String> mode = new AtomicReference<>("ok");
+    /** This many next photo searches answer that Commons is too busy. */
+    static final AtomicInteger busy = new AtomicInteger();
     static final HttpServer upstream;
 
     static {
@@ -71,6 +74,9 @@ class NatureApiIT {
                           "Artist":{"value":"<a href='x'>Maria &amp; co</a>"},
                           "LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}]}}
                         """.formatted(base).getBytes(StandardCharsets.UTF_8) : photo;
+                if (search && busy.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
+                    body = "{\"error\":{\"code\":\"cirrussearch-too-busy-error\"}}".getBytes(StandardCharsets.UTF_8);
+                }
                 if (mode.get().equals("limited")) {
                     exchange.sendResponseHeaders(429, -1);
                 } else {
@@ -98,6 +104,7 @@ class NatureApiIT {
         registry.add("nature.photos.image-url-prefix",
                 () -> "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/");
         registry.add("nature.photos.delay", () -> "0s");
+        registry.add("nature.photos.retry-delay", () -> "0s");
         registry.add("parking.datasource.url", () -> postgres.getJdbcUrl()
                 + (postgres.getJdbcUrl().contains("?") ? "&" : "?") + "currentSchema=parking");
         registry.add("parking.datasource.username", postgres::getUsername);
@@ -139,6 +146,7 @@ class NatureApiIT {
         assertThat(get().get("photos").size()).isZero();
 
         mode.set("ok");
+        busy.set(3);
         assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UPDATED);
         assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UNCHANGED);
         var response = get();

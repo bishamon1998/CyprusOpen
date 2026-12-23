@@ -1,5 +1,6 @@
 package com.cyprusopen.places.nature;
 
+import static com.cyprusopen.places.nature.NatureConstants.PHOTO_ATTEMPTS;
 import static com.cyprusopen.places.nature.NatureConstants.PHOTO_BATCH;
 import static com.cyprusopen.places.nature.NatureConstants.PHOTO_RECHECK_AFTER;
 
@@ -8,6 +9,7 @@ import com.cyprusopen.common.refresh.RefreshResult;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,15 +29,18 @@ class PhotoSync implements RefreshJob {
     private final NatureStore sites;
     private final Clock clock;
     private final Duration delay;
+    private final Duration retryDelay;
 
     @Autowired
     PhotoSync(PhotoClient client, PhotoStore photos, NatureStore sites, Clock clock,
-              @Value("${nature.photos.delay}") Duration delay) {
+              @Value("${nature.photos.delay}") Duration delay,
+              @Value("${nature.photos.retry-delay}") Duration retryDelay) {
         this.client = client;
         this.photos = photos;
         this.sites = sites;
         this.clock = clock;
         this.delay = delay;
+        this.retryDelay = retryDelay;
     }
 
     @Override
@@ -57,7 +62,7 @@ class PhotoSync implements RefreshJob {
         try {
             for (var site : due) {
                 Thread.sleep(delay);
-                photos.save(site.id(), client.near(site.latitude(), site.longitude()).orElse(null), clock.instant());
+                photos.save(site.id(), find(site).orElse(null), clock.instant());
             }
         } catch (RestClientException | IllegalArgumentException | JacksonException unavailable) {
             log.warn("Nature photos unavailable: {}", unavailable.getMessage());
@@ -67,5 +72,18 @@ class PhotoSync implements RefreshJob {
             return RefreshResult.UNAVAILABLE;
         }
         return due.isEmpty() ? RefreshResult.UNCHANGED : RefreshResult.UPDATED;
+    }
+
+    /** Each retry waits longer; the last failure is passed on. */
+    private Optional<PhotoClient.Photo> find(NatureSnapshot.Site site) throws InterruptedException {
+        for (var attempt = 1; ; attempt++) {
+            try {
+                return client.near(site.latitude(), site.longitude());
+            } catch (RestClientException busy) {
+                if (attempt == PHOTO_ATTEMPTS) throw busy;
+                log.info("Nature photos: retrying after {}", busy.getMessage());
+                Thread.sleep(retryDelay.multipliedBy(attempt));
+            }
+        }
     }
 }
