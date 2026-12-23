@@ -11,6 +11,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -42,6 +44,8 @@ class NatureApiIT {
     static final AtomicInteger busy = new AtomicInteger();
     /** Where the photo source has its files. */
     static volatile double[] filesAt = {0, 0};
+    /** First and last id of those files. */
+    static volatile int[] files = {1, 6};
     static final HttpServer upstream;
 
     static {
@@ -80,14 +84,15 @@ class NatureApiIT {
                     // Files at the end of the Pipis trail, far from its start, and one too far from any trail.
                     body = """
                             {"query":{"geosearch":[{"pageid":99,"lat":35.5,"lon":33.9},%s]}}
-                            """.formatted(IntStream.rangeClosed(1, 6)
+                            """.formatted(IntStream.rangeClosed(files[0], files[1])
                                     .mapToObj(id -> "{\"pageid\":%d,\"lat\":%s,\"lon\":%s}"
                                             .formatted(id, filesAt[0] + id * 0.0001, filesAt[1]))
                                     .collect(Collectors.joining(","))).getBytes(StandardCharsets.UTF_8);
                 } else {
-                    // Six usable photos, one more than a site keeps, not in the order asked for.
-                    assertThat(query).contains("pageids=1|2|3|4|5|6&");
-                    var pages = IntStream.rangeClosed(1, 6).map(id -> 7 - id).mapToObj(id -> """
+                    // Usable photos, not in the order asked for.
+                    assertThat(query).contains("pageids=" + IntStream.rangeClosed(files[0], files[1])
+                            .mapToObj(String::valueOf).collect(Collectors.joining("|")) + "&");
+                    var pages = IntStream.rangeClosed(files[0], files[1]).map(id -> files[0] + files[1] - id).mapToObj(id -> """
                             {"pageid":%d,"imageinfo":[{"mime":"image/jpeg","thumburl":"%s%d.jpg",
                               "descriptionurl":"https://commons.wikimedia.org/wiki/File:%d.jpg","extmetadata":{
                               "Artist":{"value":"<a href='x'>Maria &amp; co</a> %d"},
@@ -165,6 +170,8 @@ class NatureApiIT {
         assertThat(sync.refresh()).isEqualTo(RefreshResult.UPDATED);
         var trail = site(get().get("sites"), "Pipis");
         filesAt = northernmost(trail);
+        // Six usable photos, one more than a site keeps.
+        files = new int[] {1, 6};
         // More than the search radius from the start, so only a search along the route finds the files.
         assertThat(filesAt[0] - trail.get("latitude").asDouble()).isGreaterThan(0.006);
         mode.set("limited");
@@ -186,6 +193,28 @@ class NatureApiIT {
         assertThat(image.statusCode()).isEqualTo(200);
         assertThat(image.body()).startsWith((byte) 0xFF, (byte) 0xD8);
         assertThat(photo(id, 5).statusCode()).isEqualTo(404);
+
+        // A later check that finds only one other photo puts it first and keeps the stored ones.
+        files = new int[] {7, 7};
+        checkAgain();
+        assertThat(authors(id)).containsExactly("Maria & co 7", "Maria & co 1", "Maria & co 2", "Maria & co 3",
+                "Maria & co 4");
+        // One that finds nothing changes nothing.
+        filesAt = new double[] {0, 0};
+        checkAgain();
+        assertThat(authors(id)).hasSize(5).startsWith("Maria & co 7");
+        assertThat(photo(id, 4).body()).startsWith((byte) 0xFF, (byte) 0xD8);
+    }
+
+    private void checkAgain() {
+        jdbc.sql("UPDATE nature_photos SET checked_at = TIMESTAMPTZ '1970-01-01 00:00:00+00'").update();
+        assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UPDATED);
+    }
+
+    private List<String> authors(String siteId) throws Exception {
+        var authors = new ArrayList<String>();
+        get().get("photos").get(siteId).forEach(photo -> authors.add(photo.get("author").asString()));
+        return authors;
     }
 
     private static double[] northernmost(JsonNode trail) {
