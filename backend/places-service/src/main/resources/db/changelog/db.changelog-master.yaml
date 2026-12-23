@@ -69,3 +69,10 @@ databaseChangeLog:
         - sqlFile:
             path: nature-photos.sql
             relativeToChangelogFile: true
+  - changeSet:
+      id: 11-nature-photo-gallery
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photo-gallery.sql
+            relativeToChangelogFile: true

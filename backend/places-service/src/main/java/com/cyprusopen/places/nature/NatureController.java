@@ -36,16 +36,16 @@ class NatureController {
                         photos.credits()));
     }
 
-    @GetMapping("/api/v1/nature/photos/{siteId}")
-    ResponseEntity<byte[]> photo(@PathVariable String siteId) {
-        return photos.image(siteId)
+    @GetMapping("/api/v1/nature/photos/{siteId}/{position}")
+    ResponseEntity<byte[]> photo(@PathVariable String siteId, @PathVariable int position) {
+        return photos.image(siteId, position)
                 .map(image -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
                         .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePublic()).body(image))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    /** {@code photos}: credits by site id, only for sites with a stored photo. */
-    record Response(Source source, List<NatureSnapshot.Site> sites, Map<String, PhotoStore.Credit> photos) {}
+    /** {@code photos}: credits by site id in display order, only for sites with stored photos. */
+    record Response(Source source, List<NatureSnapshot.Site> sites, Map<String, List<PhotoStore.Credit>> photos) {}
     /** {@code publishedAt}: when the source last changed its files; {@code retrievedAt}: the last download. */
     record Source(String name, String url, String license, String licenseUrl, Instant publishedAt,
                   Instant retrievedAt) {}

@@ -74,7 +74,7 @@ export default function Nature() {
     ? [...matching].sort((a, b) => distance(position, a) - distance(position, b))
     : matching;
   const selected = sites.find((site) => site.id === selectedId);
-  const photo = selected && query.data?.photos?.[selected.id];
+  const photos = (selected && query.data?.photos?.[selected.id]) || [];
 
   const points = useMemo(
     () =>
@@ -196,30 +196,37 @@ export default function Nature() {
                 title={name(selected)}
                 detail={facts(selected).filter(Boolean).join(", ") || undefined}
                 media={
-                  photo && (
-                    <figure className="nature-photo">
-                      <img
-                        key={selected.id}
-                        src={`/api/v1/nature/photos/${encodeURIComponent(selected.id)}`}
-                        alt={t("naturePhotoAlt", { name: name(selected) })}
-                      />
-                      <figcaption>
-                        {t("naturePhotoNearby")}
-                        {photo.author && `: ${photo.author}`}
-                        {", "}
-                        {photo.licenseUrl ? (
-                          <ExternalLink href={photo.licenseUrl}>{photo.license}</ExternalLink>
-                        ) : (
-                          photo.license
-                        )}
-                        {photo.pageUrl && (
-                          <>
+                  photos.length > 0 && (
+                    // Keyed by site so that another site's gallery starts at its first photo.
+                    <div key={selected.id} className="nature-photos" tabIndex={0}>
+                      {photos.map((photo, position) => (
+                        <figure key={position} className="nature-photo">
+                          <img
+                            // The query changes with the photo, so a cached image never gets another one's credit.
+                            src={`/api/v1/nature/photos/${encodeURIComponent(selected.id)}/${position}?v=${encodeURIComponent(photo.pageUrl ?? "")}`}
+                            alt={t("naturePhotoAlt", { name: name(selected) })}
+                            loading="lazy"
+                          />
+                          <figcaption>
+                            {photos.length > 1 && `${position + 1}/${photos.length}. `}
+                            {t("naturePhotoNearby")}
+                            {photo.author && `: ${photo.author}`}
                             {", "}
-                            <ExternalLink href={photo.pageUrl}>Wikimedia Commons</ExternalLink>
-                          </>
-                        )}
-                      </figcaption>
-                    </figure>
+                            {photo.licenseUrl ? (
+                              <ExternalLink href={photo.licenseUrl}>{photo.license}</ExternalLink>
+                            ) : (
+                              photo.license
+                            )}
+                            {photo.pageUrl && (
+                              <>
+                                {", "}
+                                <ExternalLink href={photo.pageUrl}>Wikimedia Commons</ExternalLink>
+                              </>
+                            )}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
                   )
                 }
               >
