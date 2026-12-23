@@ -84,7 +84,7 @@ class PhotoSync implements RefreshJob {
         var failuresInARow = 0;
         for (var site : due) {
             try {
-                photos.save(site.id(), client.near(site.latitude(), site.longitude()), clock.instant());
+                photos.save(site.id(), client.near(site), clock.instant());
                 failuresInARow = 0;
             } catch (RestClientException | JacksonException unavailable) {
                 log.warn("Nature photos unavailable for {}: {}", site.id(), unavailable.getMessage());
