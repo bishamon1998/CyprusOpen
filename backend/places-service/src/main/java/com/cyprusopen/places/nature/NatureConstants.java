@@ -30,6 +30,14 @@ final class NatureConstants {
     /** Route lines are simplified to this tolerance (about 6 m), enough for a map at street zoom. */
     static final double ROUTE_TOLERANCE_DEGREES = 0.00006;
 
+    static final int PHOTO_RADIUS_METRES = 500;
+    static final int PHOTO_WIDTH = 640;
+    static final int MAX_PHOTO_BYTES = 1024 * 1024;
+    static final int MAX_SEARCH_BYTES = 512 * 1024;
+    /** Sites checked in one run, so that the job does not hold the scheduler for long. */
+    static final int PHOTO_BATCH = 50;
+    static final Duration PHOTO_RECHECK_AFTER = Duration.ofDays(30);
+
     static final String SOURCE_NAME = "Department of Forests";
     static final String SOURCE_URL = "https://www.data.gov.cy/el/dataset/245";
     static final String LICENSE = "CC BY 4.0";

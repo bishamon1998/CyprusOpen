@@ -74,6 +74,7 @@ export default function Nature() {
     ? [...matching].sort((a, b) => distance(position, a) - distance(position, b))
     : matching;
   const selected = sites.find((site) => site.id === selectedId);
+  const photo = selected && query.data?.photos?.[selected.id];
 
   const points = useMemo(
     () =>
@@ -194,6 +195,33 @@ export default function Nature() {
                 label={t(kindLabels[selected.kind])}
                 title={name(selected)}
                 detail={facts(selected).filter(Boolean).join(", ") || undefined}
+                media={
+                  photo && (
+                    <figure className="nature-photo">
+                      <img
+                        key={selected.id}
+                        src={`/api/v1/nature/photos/${encodeURIComponent(selected.id)}`}
+                        alt={t("naturePhotoAlt", { name: name(selected) })}
+                      />
+                      <figcaption>
+                        {t("naturePhotoNearby")}
+                        {photo.author && `: ${photo.author}`}
+                        {", "}
+                        {photo.licenseUrl ? (
+                          <ExternalLink href={photo.licenseUrl}>{photo.license}</ExternalLink>
+                        ) : (
+                          photo.license
+                        )}
+                        {photo.pageUrl && (
+                          <>
+                            {", "}
+                            <ExternalLink href={photo.pageUrl}>Wikimedia Commons</ExternalLink>
+                          </>
+                        )}
+                      </figcaption>
+                    </figure>
+                  )
+                }
               >
                 <a
                   href={googleDirections(`${selected.latitude},${selected.longitude}`)}
