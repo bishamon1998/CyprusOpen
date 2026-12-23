@@ -62,3 +62,10 @@ databaseChangeLog:
         - sqlFile:
             path: recycling.sql
             relativeToChangelogFile: true
+  - changeSet:
+      id: 10-nature-photos
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photos.sql
+            relativeToChangelogFile: true

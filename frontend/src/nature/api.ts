@@ -20,6 +20,13 @@ export type NatureSite = {
   route: [number, number][][];
 };
 
+export type PhotoCredit = {
+  author: string | null;
+  license: string;
+  licenseUrl: string | null;
+  pageUrl: string | null;
+};
+
 export type Nature = {
   source: {
     name: string;
@@ -31,6 +38,8 @@ export type Nature = {
     retrievedAt: string | null;
   };
   sites: NatureSite[];
+  /** Credits by site id, for sites with a downloaded photo. */
+  photos?: Record<string, PhotoCredit>;
 };
 
 /** The Department of Forests files change rarely; one load per visit is enough. */

@@ -75,6 +75,7 @@ Every scheduled import is listed in one file, [`cyprus-open-refresh.properties`]
 | `air-quality` | places | hourly, at :20 | `AIR_QUALITY_SYNC_ENABLED` |
 | `beaches` | places | Tuesdays, 05:40 | `BEACHES_SYNC_ENABLED` |
 | `nature` | places | 1st of each month, 05:20 | `NATURE_SYNC_ENABLED` |
+| `nature-photos` | places | hourly at minute 50 | `NATURE_PHOTOS_SYNC_ENABLED` |
 | `services` | places | 1st of each month, 05:30 | `SERVICES_SYNC_ENABLED` |
 | `recycling` | places | 1st of each month, 05:40 | `RECYCLING_SYNC_ENABLED` |
 
@@ -103,6 +104,8 @@ The page shows the latest season's class (EEA publishes one season a year, in sp
 The Nature page maps the Department of Forests' picnic sites, camping sites and nature trails in the state forests, with trail routes drawn on the map. places-service serves them at `/api/v1/nature`.
 
 The monthly `nature` job downloads six files by name from the data.gov.cy files folder (`NATURE_FILES_URL`, default `https://www.data.gov.cy/sites/default/files/`), all CC BY 4.0: picnic sites ([245](https://www.data.gov.cy/el/dataset/245), `PicnicSites.kml`), camping sites ([233](https://www.data.gov.cy/el/dataset/233), `CampingSites.kmz`, and the catalogue [236](https://www.data.gov.cy/el/dataset/236) for full names and capacity), trail routes ([228](https://www.data.gov.cy/el/dataset/228), `NatureTrailsRoutes.kml`), and the trail starting points ([229](https://www.data.gov.cy/el/dataset/229)) and trail catalogue ([235](https://www.data.gov.cy/el/dataset/235)), used only for full Greek trail names. The files last changed in October 2023.
+
+The `nature-photos` job (`NATURE_PHOTOS_SYNC_ENABLED=true`) downloads for each site one JPEG taken within 500 m of its map point from Wikimedia Commons and stores it with its author and licence in `parking.nature_photos`. The photo shows the area, not necessarily the site itself. It runs hourly in batches of 50 with a 2 s pause between sites.
 
 The layers keep their attributes in an HTML table inside each placemark's description. Greek names there are cut at a byte limit; a cut name is completed when exactly one fuller name matches, otherwise it ends with "…". Points of one picnic site with the same name within 1.5 km become one site; route pieces with the same Greek name become one trail, its length the sum of the published lengths. Unnamed road pieces are left out and routes are simplified to about 6 m. A trail's map point is the first point of its first line, not always its trailhead. Opening periods, fees and fire bans are not in the source. The snapshot is stored in `parking.nature_sites` (JSONB, changeset `6-nature`); failures keep it.
 
@@ -137,7 +140,7 @@ The backend runs the Statistics, Places and Pharmacies modules in one process to
 
 Railway bills the memory each container holds, and traffic is low, so the backend is sized for a small steady footprint. The image sets `JAVA_TOOL_OPTIONS` (Serial GC, 384 MB heap cap, C1 compiler only); the backend keeps at most 16 request threads and each module one idle database connection. A 3.3 MB CYSTAT table (560,000 cells, near the 4 MB response limit) imports within the cap. To give the backend more memory, override `JAVA_TOOL_OPTIONS` in its Railway variables.
 
-For the Nature page, set `NATURE_SYNC_ENABLED=true` on the backend; it imports the Department of Forests files on startup when they are missing and then monthly. Verify that `/api/v1/nature` returns sites. Likewise set `SERVICES_SYNC_ENABLED=true` and `RECYCLING_SYNC_ENABLED=true` for the Public services and Recycling pages and check `/api/v1/services` and `/api/v1/recycling`.
+For the Nature page, set `NATURE_SYNC_ENABLED=true` on the backend; it imports the Department of Forests files on startup when they are missing and then monthly. Verify that `/api/v1/nature` returns sites. Set `NATURE_PHOTOS_SYNC_ENABLED=true` to download their photos. Likewise set `SERVICES_SYNC_ENABLED=true` and `RECYCLING_SYNC_ENABLED=true` for the Public services and Recycling pages and check `/api/v1/services` and `/api/v1/recycling`.
 
 Before deploying Statistics, configure `STATISTICS_JDBC_URL`, `STATISTICS_DB_USER`, `STATISTICS_DB_PASSWORD` and `STATISTICS_SYNC_ENABLED=true`; the restricted role and schema come from `infra/postgres/001-databases.sql`.
 

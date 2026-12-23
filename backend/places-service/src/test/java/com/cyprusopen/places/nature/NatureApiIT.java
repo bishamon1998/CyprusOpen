@@ -61,6 +61,24 @@ class NatureApiIT {
                 }
                 exchange.close();
             });
+            var photo = new byte[] {(byte) 0xFF, (byte) 0xD8, 1, 2, 3};
+            upstream.createContext("/commons/", exchange -> {
+                var base = "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/";
+                var search = exchange.getRequestURI().getPath().endsWith("api.php");
+                var body = search ? """
+                        {"query":{"pages":[{"index":1,"imageinfo":[{"mime":"image/jpeg","thumburl":"%sa.jpg",
+                          "descriptionurl":"https://commons.wikimedia.org/wiki/File:A.jpg","extmetadata":{
+                          "Artist":{"value":"<a href='x'>Maria &amp; co</a>"},
+                          "LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}]}}
+                        """.formatted(base).getBytes(StandardCharsets.UTF_8) : photo;
+                if (mode.get().equals("limited")) {
+                    exchange.sendResponseHeaders(429, -1);
+                } else {
+                    exchange.sendResponseHeaders(200, body.length);
+                    exchange.getResponseBody().write(body);
+                }
+                exchange.close();
+            });
             upstream.start();
         } catch (IOException error) {
             throw new ExceptionInInitializerError(error);
@@ -75,6 +93,11 @@ class NatureApiIT {
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
         registry.add("nature.files-url", () -> "http://127.0.0.1:" + upstream.getAddress().getPort() + "/files/");
+        registry.add("nature.photos.api-url",
+                () -> "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/api.php");
+        registry.add("nature.photos.image-url-prefix",
+                () -> "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/");
+        registry.add("nature.photos.delay", () -> "0s");
         registry.add("parking.datasource.url", () -> postgres.getJdbcUrl()
                 + (postgres.getJdbcUrl().contains("?") ? "&" : "?") + "currentSchema=parking");
         registry.add("parking.datasource.username", postgres::getUsername);
@@ -91,6 +114,9 @@ class NatureApiIT {
     private NatureSync sync;
 
     @Autowired
+    private PhotoSync photoSync;
+
+    @Autowired
     private JdbcClient jdbc;
 
     @AfterAll
@@ -101,7 +127,31 @@ class NatureApiIT {
     @BeforeEach
     void emptyStoreAndHealthySource() {
         jdbc.sql("DELETE FROM nature_sites").update();
+        jdbc.sql("DELETE FROM nature_photos").update();
         mode.set("ok");
+    }
+
+    @Test
+    void downloadsPhotosWithCreditsAndResumesAfterTheRateLimit() throws Exception {
+        assertThat(sync.refresh()).isEqualTo(RefreshResult.UPDATED);
+        mode.set("limited");
+        assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UNAVAILABLE);
+        assertThat(get().get("photos").size()).isZero();
+
+        mode.set("ok");
+        assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UPDATED);
+        assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UNCHANGED);
+        var response = get();
+        assertThat(response.get("photos").size()).isEqualTo(response.get("sites").size());
+        var id = response.get("sites").get(0).get("id").asString();
+        assertThat(response.get("photos").get(id).get("author").asString()).isEqualTo("Maria & co");
+        try (var client = HttpClient.newHttpClient()) {
+            var image = client.send(HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + "/api/v1/nature/photos/" + id)).build(),
+                    HttpResponse.BodyHandlers.ofByteArray());
+            assertThat(image.statusCode()).isEqualTo(200);
+            assertThat(image.body()).startsWith((byte) 0xFF, (byte) 0xD8);
+        }
     }
 
     @Test
