@@ -56,7 +56,11 @@ class PhotoClient {
                 .queryParam("iiurlwidth", PHOTO_WIDTH)
                 .build(latitude + "|" + longitude, "url|mime|extmetadata");
         var result = mapper.readTree(get(search, MAX_SEARCH_BYTES));
-        if (result.has("error")) throw new RestClientException("Photo search was refused");
+        if (result.has("error")) {
+            var error = result.path("error");
+            throw new RestClientException("Photo search was refused: " + error.path("code").asString("") + ", "
+                    + error.path("info").asString("") + " (at " + latitude + ", " + longitude + ")");
+        }
         var pages = new ArrayList<JsonNode>();
         result.path("query").path("pages").forEach(pages::add);
         pages.sort(Comparator.comparingInt(page -> page.path("index").asInt()));
