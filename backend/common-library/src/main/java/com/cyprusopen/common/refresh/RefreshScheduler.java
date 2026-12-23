@@ -47,8 +47,17 @@ public class RefreshScheduler implements ApplicationRunner, DisposableBean {
         jobs.values().forEach(this::start);
     }
 
-    /** Runs a job now on the calling thread, logging its outcome and duration. */
-    public synchronized RefreshResult execute(RefreshJob job) {
+    /**
+     * Runs a job now on the calling thread, logging its outcome and duration. A job never overlaps itself; jobs
+     * other than long-running ones do not overlap each other either.
+     */
+    public RefreshResult execute(RefreshJob job) {
+        synchronized (job.longRunning() ? job : this) {
+            return run(job);
+        }
+    }
+
+    private RefreshResult run(RefreshJob job) {
         var started = System.nanoTime();
         RefreshResult result;
         try {
@@ -79,6 +88,8 @@ public class RefreshScheduler implements ApplicationRunner, DisposableBean {
         if (scheduler == null) {
             scheduler = new ThreadPoolTaskScheduler();
             scheduler.setThreadNamePrefix("refresh-");
+            // A thread for the short jobs, which take turns, and one for each long-running job.
+            scheduler.setPoolSize(1 + (int) jobs.values().stream().filter(RefreshJob::longRunning).count());
             scheduler.initialize();
         }
         return scheduler;

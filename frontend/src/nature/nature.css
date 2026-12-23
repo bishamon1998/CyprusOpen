@@ -11,6 +11,11 @@
   background: var(--tone);
   color: var(--tone-text);
 }
-.nature-photo { margin: 8px 0; }
+/* Photos of a site scroll sideways; a slice of the next one shows that there are more. */
+.nature-photos { display: flex; gap: 8px; margin: 8px 0; overflow-x: auto; scroll-snap-type: x mandatory; }
+.nature-photo { flex: 0 0 100%; margin: 0; scroll-snap-align: start; }
+.nature-photo:not(:only-child) { flex-basis: 88%; }
 .nature-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
 .nature-photo figcaption { margin-top: 4px; font-size: 0.75rem; opacity: 0.75; overflow-wrap: anywhere; }
+/* The credit links are part of the sentence, not the card's action buttons. */
+.selected-result .nature-photo a { display: inline; min-height: 0; margin: 0; padding: 0; background: none; font: inherit; }

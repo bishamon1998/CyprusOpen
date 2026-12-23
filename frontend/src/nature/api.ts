@@ -38,8 +38,8 @@ export type Nature = {
     retrievedAt: string | null;
   };
   sites: NatureSite[];
-  /** Credits by site id, for sites with a downloaded photo. */
-  photos?: Record<string, PhotoCredit>;
+  /** Credits by site id in display order, for sites with downloaded photos. */
+  photos?: Record<string, PhotoCredit[]>;
 };
 
 /** The Department of Forests files change rarely; one load per visit is enough. */

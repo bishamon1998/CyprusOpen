@@ -34,9 +34,12 @@ final class NatureConstants {
     static final int PHOTO_WIDTH = 640;
     static final int MAX_PHOTO_BYTES = 1024 * 1024;
     static final int MAX_SEARCH_BYTES = 512 * 1024;
-    /** Sites checked in one run, so that the job does not hold the scheduler for long. */
-    static final int PHOTO_BATCH = 50;
-    /** Commons search is sometimes "too busy"; a request is tried this many times before the run ends. */
+    static final int PHOTOS_PER_SITE = 5;
+    /** A pass over the sites stops after this many in a row could not be checked. */
+    static final int PHOTO_FAILURES_TO_STOP = 3;
+    /** Passes in one run; a further pass is made only when a site failed. */
+    static final int PHOTO_PASSES = 6;
+    /** Commons search is sometimes "too busy"; a request is tried this many times before it counts as failed. */
     static final int PHOTO_ATTEMPTS = 4;
     static final Duration PHOTO_RECHECK_AFTER = Duration.ofDays(30);
 

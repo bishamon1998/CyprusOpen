@@ -13,6 +13,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,12 +70,15 @@ class NatureApiIT {
             upstream.createContext("/commons/", exchange -> {
                 var base = "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/";
                 var search = exchange.getRequestURI().getPath().endsWith("api.php");
-                var body = search ? """
-                        {"query":{"pages":[{"index":1,"imageinfo":[{"mime":"image/jpeg","thumburl":"%sa.jpg",
-                          "descriptionurl":"https://commons.wikimedia.org/wiki/File:A.jpg","extmetadata":{
-                          "Artist":{"value":"<a href='x'>Maria &amp; co</a>"},
-                          "LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}]}}
-                        """.formatted(base).getBytes(StandardCharsets.UTF_8) : photo;
+                // Six usable photos, one more than a site keeps.
+                var pages = IntStream.rangeClosed(1, 6).mapToObj(index -> """
+                        {"index":%d,"imageinfo":[{"mime":"image/jpeg","thumburl":"%s%d.jpg",
+                          "descriptionurl":"https://commons.wikimedia.org/wiki/File:%d.jpg","extmetadata":{
+                          "Artist":{"value":"<a href='x'>Maria &amp; co</a> %d"},
+                          "LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}
+                        """.formatted(index, base, index, index, index)).collect(Collectors.joining(","));
+                var body = search
+                        ? ("{\"query\":{\"pages\":[" + pages + "]}}").getBytes(StandardCharsets.UTF_8) : photo;
                 if (search && busy.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
                     body = "{\"error\":{\"code\":\"cirrussearch-too-busy-error\"}}".getBytes(StandardCharsets.UTF_8);
                 }
@@ -105,6 +110,7 @@ class NatureApiIT {
                 () -> "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/");
         registry.add("nature.photos.delay", () -> "0s");
         registry.add("nature.photos.retry-delay", () -> "0s");
+        registry.add("nature.photos.pass-pause", () -> "0s");
         registry.add("parking.datasource.url", () -> postgres.getJdbcUrl()
                 + (postgres.getJdbcUrl().contains("?") ? "&" : "?") + "currentSchema=parking");
         registry.add("parking.datasource.username", postgres::getUsername);
@@ -152,13 +158,21 @@ class NatureApiIT {
         var response = get();
         assertThat(response.get("photos").size()).isEqualTo(response.get("sites").size());
         var id = response.get("sites").get(0).get("id").asString();
-        assertThat(response.get("photos").get(id).get("author").asString()).isEqualTo("Maria & co");
+        var photos = response.get("photos").get(id);
+        assertThat(photos.size()).isEqualTo(5);
+        assertThat(photos.get(0).get("author").asString()).isEqualTo("Maria & co 1");
+        assertThat(photos.get(4).get("author").asString()).isEqualTo("Maria & co 5");
+        var image = photo(id, 4);
+        assertThat(image.statusCode()).isEqualTo(200);
+        assertThat(image.body()).startsWith((byte) 0xFF, (byte) 0xD8);
+        assertThat(photo(id, 5).statusCode()).isEqualTo(404);
+    }
+
+    private HttpResponse<byte[]> photo(String siteId, int position) throws Exception {
         try (var client = HttpClient.newHttpClient()) {
-            var image = client.send(HttpRequest.newBuilder(
-                    URI.create("http://localhost:" + port + "/api/v1/nature/photos/" + id)).build(),
+            return client.send(HttpRequest.newBuilder(URI.create(
+                    "http://localhost:" + port + "/api/v1/nature/photos/" + siteId + "/" + position)).build(),
                     HttpResponse.BodyHandlers.ofByteArray());
-            assertThat(image.statusCode()).isEqualTo(200);
-            assertThat(image.body()).startsWith((byte) 0xFF, (byte) 0xD8);
         }
     }
 
