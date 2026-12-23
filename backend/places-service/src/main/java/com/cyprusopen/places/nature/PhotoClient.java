@@ -3,8 +3,10 @@ package com.cyprusopen.places.nature;
 import static com.cyprusopen.places.nature.NatureConstants.CONNECT_TIMEOUT;
 import static com.cyprusopen.places.nature.NatureConstants.MAX_PHOTO_BYTES;
 import static com.cyprusopen.places.nature.NatureConstants.MAX_SEARCH_BYTES;
+import static com.cyprusopen.places.nature.NatureConstants.MAX_SEARCH_METRES;
 import static com.cyprusopen.places.nature.NatureConstants.PHOTOS_PER_SITE;
 import static com.cyprusopen.places.nature.NatureConstants.PHOTO_ATTEMPTS;
+import static com.cyprusopen.places.nature.NatureConstants.PHOTO_CANDIDATES;
 import static com.cyprusopen.places.nature.NatureConstants.PHOTO_RADIUS_METRES;
 import static com.cyprusopen.places.nature.NatureConstants.PHOTO_WIDTH;
 import static com.cyprusopen.places.nature.NatureConstants.READ_TIMEOUT;
@@ -16,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +31,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Finds and downloads freely licensed photos taken near a point, from Wikimedia Commons. Every request waits a
+ * Finds and downloads freely licensed photos taken near a site, from Wikimedia Commons. Every request waits a
  * little first, and a failed one is retried.
  */
 @Component
@@ -58,22 +61,22 @@ class PhotoClient {
     record Photo(byte[] image, String author, String license, String licenseUrl, String pageUrl) {}
 
     /**
-     * Up to {@code PHOTOS_PER_SITE} usable photos, nearest first; empty when there is none. Throws
-     * {@link RestClientException} when Commons keeps failing (including its rate limit).
+     * Up to {@code PHOTOS_PER_SITE} usable photos taken near the site (for a trail, near any part of its route),
+     * nearest first; empty when there is none. Throws {@link RestClientException} when Commons keeps failing
+     * (including its rate limit).
      */
-    List<Photo> near(double latitude, double longitude) {
-        var search = UriComponentsBuilder.fromUri(api)
-                .queryParam("action", "query").queryParam("format", "json").queryParam("formatversion", 2)
-                .queryParam("generator", "geosearch").queryParam("ggsnamespace", 6).queryParam("ggslimit", 20)
-                .queryParam("ggsradius", PHOTO_RADIUS_METRES)
-                .queryParam("ggscoord", "{coordinates}")
+    List<Photo> near(NatureSnapshot.Site site) {
+        var ids = nearestFiles(SearchArea.of(site));
+        if (ids.isEmpty()) return List.of();
+        // Looking files up by id does not use the search, which is often busy.
+        var details = query()
+                .queryParam("pageids", "{ids}")
                 .queryParam("prop", "imageinfo").queryParam("iiprop", "{properties}")
                 .queryParam("iiurlwidth", PHOTO_WIDTH)
-                .build(latitude + "|" + longitude, "url|mime|extmetadata");
-        var result = retrying(() -> search(search));
+                .build(ids.stream().map(String::valueOf).collect(Collectors.joining("|")), "url|mime|extmetadata");
         var pages = new ArrayList<JsonNode>();
-        result.path("query").path("pages").forEach(pages::add);
-        pages.sort(Comparator.comparingInt(page -> page.path("index").asInt()));
+        retrying(() -> json(details)).path("query").path("pages").forEach(pages::add);
+        pages.sort(Comparator.comparingInt(page -> ids.indexOf(page.path("pageid").asLong())));
         var photos = new ArrayList<Photo>();
         for (var page : pages) {
             if (photos.size() == PHOTOS_PER_SITE) break;
@@ -97,7 +100,30 @@ class PhotoClient {
         return photos;
     }
 
-    private JsonNode search(URI uri) {
+    /** One search covers the whole site; its results are then measured against the route. */
+    private List<Long> nearestFiles(SearchArea area) {
+        var search = query()
+                .queryParam("list", "geosearch").queryParam("gsnamespace", 6).queryParam("gslimit", 500)
+                .queryParam("gsradius", Math.min(MAX_SEARCH_METRES, (int) Math.ceil(area.reach()) + PHOTO_RADIUS_METRES))
+                .queryParam("gscoord", "{coordinates}")
+                .build(area.latitude() + "|" + area.longitude());
+        record Candidate(long id, double distance) {}
+        var files = new ArrayList<Candidate>();
+        for (var file : retrying(() -> json(search)).path("query").path("geosearch")) {
+            files.add(new Candidate(file.path("pageid").asLong(),
+                    area.distance(file.path("lat").asDouble(), file.path("lon").asDouble())));
+        }
+        return files.stream().filter(file -> file.distance() <= PHOTO_RADIUS_METRES)
+                .sorted(Comparator.comparingDouble(Candidate::distance)).limit(PHOTO_CANDIDATES)
+                .map(Candidate::id).toList();
+    }
+
+    private UriComponentsBuilder query() {
+        return UriComponentsBuilder.fromUri(api)
+                .queryParam("action", "query").queryParam("format", "json").queryParam("formatversion", 2);
+    }
+
+    private JsonNode json(URI uri) {
         var result = mapper.readTree(get(uri, MAX_SEARCH_BYTES));
         if (result.has("error")) {
             var error = result.path("error");

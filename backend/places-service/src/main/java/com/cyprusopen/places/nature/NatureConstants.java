@@ -31,6 +31,10 @@ final class NatureConstants {
     static final double ROUTE_TOLERANCE_DEGREES = 0.00006;
 
     static final int PHOTO_RADIUS_METRES = 500;
+    /** The widest circle Commons searches. */
+    static final int MAX_SEARCH_METRES = 10_000;
+    /** Nearest files looked at per site; some are not usable photos. */
+    static final int PHOTO_CANDIDATES = 20;
     static final int PHOTO_WIDTH = 640;
     static final int MAX_PHOTO_BYTES = 1024 * 1024;
     static final int MAX_SEARCH_BYTES = 512 * 1024;

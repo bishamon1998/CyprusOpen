@@ -40,6 +40,8 @@ class NatureApiIT {
     static final AtomicReference<String> mode = new AtomicReference<>("ok");
     /** This many next photo searches answer that Commons is too busy. */
     static final AtomicInteger busy = new AtomicInteger();
+    /** Where the photo source has its files. */
+    static volatile double[] filesAt = {0, 0};
     static final HttpServer upstream;
 
     static {
@@ -70,15 +72,29 @@ class NatureApiIT {
             upstream.createContext("/commons/", exchange -> {
                 var base = "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/";
                 var search = exchange.getRequestURI().getPath().endsWith("api.php");
-                // Six usable photos, one more than a site keeps.
-                var pages = IntStream.rangeClosed(1, 6).mapToObj(index -> """
-                        {"index":%d,"imageinfo":[{"mime":"image/jpeg","thumburl":"%s%d.jpg",
-                          "descriptionurl":"https://commons.wikimedia.org/wiki/File:%d.jpg","extmetadata":{
-                          "Artist":{"value":"<a href='x'>Maria &amp; co</a> %d"},
-                          "LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}
-                        """.formatted(index, base, index, index, index)).collect(Collectors.joining(","));
-                var body = search
-                        ? ("{\"query\":{\"pages\":[" + pages + "]}}").getBytes(StandardCharsets.UTF_8) : photo;
+                var query = String.valueOf(exchange.getRequestURI().getQuery());
+                byte[] body;
+                if (!search) {
+                    body = photo;
+                } else if (query.contains("list=geosearch")) {
+                    // Files at the end of the Pipis trail, far from its start, and one too far from any trail.
+                    body = """
+                            {"query":{"geosearch":[{"pageid":99,"lat":35.5,"lon":33.9},%s]}}
+                            """.formatted(IntStream.rangeClosed(1, 6)
+                                    .mapToObj(id -> "{\"pageid\":%d,\"lat\":%s,\"lon\":%s}"
+                                            .formatted(id, filesAt[0] + id * 0.0001, filesAt[1]))
+                                    .collect(Collectors.joining(","))).getBytes(StandardCharsets.UTF_8);
+                } else {
+                    // Six usable photos, one more than a site keeps, not in the order asked for.
+                    assertThat(query).contains("pageids=1|2|3|4|5|6&");
+                    var pages = IntStream.rangeClosed(1, 6).map(id -> 7 - id).mapToObj(id -> """
+                            {"pageid":%d,"imageinfo":[{"mime":"image/jpeg","thumburl":"%s%d.jpg",
+                              "descriptionurl":"https://commons.wikimedia.org/wiki/File:%d.jpg","extmetadata":{
+                              "Artist":{"value":"<a href='x'>Maria &amp; co</a> %d"},
+                              "LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}
+                            """.formatted(id, base, id, id, id)).collect(Collectors.joining(","));
+                    body = ("{\"query\":{\"pages\":[" + pages + "]}}").getBytes(StandardCharsets.UTF_8);
+                }
                 if (search && busy.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
                     body = "{\"error\":{\"code\":\"cirrussearch-too-busy-error\"}}".getBytes(StandardCharsets.UTF_8);
                 }
@@ -145,8 +161,12 @@ class NatureApiIT {
     }
 
     @Test
-    void downloadsPhotosWithCreditsAndResumesAfterTheRateLimit() throws Exception {
+    void downloadsPhotosAlongTheTrailWithCreditsAndResumesAfterTheRateLimit() throws Exception {
         assertThat(sync.refresh()).isEqualTo(RefreshResult.UPDATED);
+        var trail = site(get().get("sites"), "Pipis");
+        filesAt = northernmost(trail);
+        // More than the search radius from the start, so only a search along the route finds the files.
+        assertThat(filesAt[0] - trail.get("latitude").asDouble()).isGreaterThan(0.006);
         mode.set("limited");
         assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UNAVAILABLE);
         assertThat(get().get("photos").size()).isZero();
@@ -156,8 +176,8 @@ class NatureApiIT {
         assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UPDATED);
         assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UNCHANGED);
         var response = get();
-        assertThat(response.get("photos").size()).isEqualTo(response.get("sites").size());
-        var id = response.get("sites").get(0).get("id").asString();
+        assertThat(response.get("photos").has(site(response.get("sites"), "Rizoelia").get("id").asString())).isFalse();
+        var id = trail.get("id").asString();
         var photos = response.get("photos").get(id);
         assertThat(photos.size()).isEqualTo(5);
         assertThat(photos.get(0).get("author").asString()).isEqualTo("Maria & co 1");
@@ -166,6 +186,18 @@ class NatureApiIT {
         assertThat(image.statusCode()).isEqualTo(200);
         assertThat(image.body()).startsWith((byte) 0xFF, (byte) 0xD8);
         assertThat(photo(id, 5).statusCode()).isEqualTo(404);
+    }
+
+    private static double[] northernmost(JsonNode trail) {
+        var found = new double[] {0, 0};
+        for (var line : trail.get("route")) {
+            for (var point : line) {
+                if (point.get(0).asDouble() > found[0]) {
+                    found = new double[] {point.get(0).asDouble(), point.get(1).asDouble()};
+                }
+            }
+        }
+        return found;
     }
 
     private HttpResponse<byte[]> photo(String siteId, int position) throws Exception {
