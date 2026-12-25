@@ -1,0 +1,53 @@
+# Weekly version updates. Security updates are switched on in the repository settings and come at any time.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Nicosia
+    groups:
+      # pom.xml holds this version twice (parent and spring-boot.version), and both must change together.
+      spring-boot:
+        patterns: ["org.springframework.boot:*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Nicosia
+    groups:
+      # One pull request for the small updates; each major version gets its own.
+      frontend:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Nicosia
+
+  # Major versions of Java, Node and PostgreSQL are changed by hand: Java and Node are also set in pom.xml and
+  # CI, and a new PostgreSQL major version cannot read the existing data volume.
+  - package-ecosystem: docker
+    directories: [/backend/app, /frontend]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Nicosia
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Nicosia
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
