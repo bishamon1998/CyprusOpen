@@ -1,0 +1,14 @@
+# Runs the end-to-end stack from files built on the host instead of images, so a frontend change needs only
+# `pnpm build`: server.mjs reads dist/ on every request. Use it after docker-compose.yml and docker-compose.test.yml.
+services:
+  backend:
+    build: !reset null
+    image: eclipse-temurin:25-jre
+    command: ["java", "-jar", "/app.jar"]
+    volumes: ["./backend/app/target/backend-0.1.0-SNAPSHOT.jar:/app.jar:ro"]
+  frontend:
+    build: !reset null
+    image: node:24-alpine
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    volumes: ["./frontend:/app:ro"]
