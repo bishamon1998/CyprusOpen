@@ -5,6 +5,7 @@ import static com.cyprusopen.places.nature.NatureConstants.MAX_FILE_BYTES;
 import static com.cyprusopen.places.nature.NatureConstants.MAX_SITES;
 import static com.cyprusopen.places.nature.NatureConstants.ROUTE_TOLERANCE_DEGREES;
 import static com.cyprusopen.places.nature.NatureConstants.SAME_SITE_METRES;
+import static com.cyprusopen.places.nature.NatureConstants.SAME_TRAIL_METRES;
 import static com.cyprusopen.places.nature.NatureConstants.TRAIL_NAME_CUT_BYTES;
 
 import com.cyprusopen.common.geo.CyprusBounds;
@@ -126,16 +127,22 @@ class NatureParser {
         return sites;
     }
 
-    /** Route pieces with the same Greek name form one trail; its length is the sum of the published lengths. */
+    /** Nearby route pieces with the same Greek name form one trail; its length is the sum of the published lengths. */
     private List<NatureSnapshot.Site> trails(List<Placemark> placemarks, List<String> fullNames) {
-        var groups = new LinkedHashMap<String, List<Placemark>>();
+        var groups = new ArrayList<List<Placemark>>();
         for (var placemark : placemarks) {
             var greek = placemark.attribute("Name_1");
             // Unnamed pieces ("ROAD5") are access roads, not trails.
-            if (greek != null) groups.computeIfAbsent(greek, ignored -> new ArrayList<>()).add(placemark);
+            if (greek == null) continue;
+            groups.stream().filter(group -> greek.equals(group.getFirst().attribute("Name_1"))
+                            && metres(group.getFirst().first(), placemark.first()) < SAME_TRAIL_METRES)
+                    .findFirst().orElseGet(() -> {
+                        groups.add(new ArrayList<>());
+                        return groups.getLast();
+                    }).add(placemark);
         }
         var trails = new ArrayList<NatureSnapshot.Site>();
-        for (var group : groups.values()) {
+        for (var group : groups) {
             var first = group.getFirst();
             var name = latin(first.attribute("LAYER"));
             if (name == null) continue;

@@ -50,8 +50,9 @@ class BackendApplicationIT {
         assertThat(changesets(jdbc, "statistics")).containsExactly("1-observations", "2-quarter-periods");
         assertThat(changesets(jdbc, "parking")).contains("1-parking-directory", "4-air-quality", "5-beaches", "6-nature", "7-air-quality-history",
                         "8-services", "9-recycling", "10-nature-photos",
-                        "11-nature-photo-gallery", "12-nature-photo-routes", "13-nature-photo-recheck")
-                .hasSize(13);
+                        "11-nature-photo-gallery", "12-nature-photo-routes", "13-nature-photo-recheck",
+                        "14-nature-photo-limit")
+                .hasSize(14);
         assertThat(changesets(jdbc, "pharmacies")).contains("1-duty-schedule", "2-pharmacy-location", "3-schedule-source-date")
                 .hasSize(8);
 
