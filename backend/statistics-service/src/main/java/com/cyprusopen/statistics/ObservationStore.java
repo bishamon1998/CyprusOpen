@@ -34,7 +34,8 @@ class ObservationStore {
     }
 
     Map<String, Imported> imported() {
-        return jdbc.sql(StatisticsSql.DATASETS).query(ObservationStore::importedRow).stream()
+        // list() first: a stream straight from the query keeps its connection until someone closes the stream.
+        return jdbc.sql(StatisticsSql.DATASETS).query(ObservationStore::importedRow).list().stream()
                 .collect(Collectors.toMap(Imported::code, Function.identity()));
     }
 
