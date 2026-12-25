@@ -16,7 +16,7 @@ docker compose up -d --build frontend backend
 
 Open http://localhost:3000. Parking now requires PostgreSQL; Compose starts it automatically and preserves the existing volume. The Parking role owns its database/schema, separately from Statistics. Liquibase owns schema migrations. Never remove the database volume to update the app.
 
-Java 25, Spring Boot 4.1.2, Maven Wrapper, Node 24, React, TypeScript, Vite and pnpm 11.25.0. Build/test independently:
+Java 25, Spring Boot 4.1.4, Maven Wrapper, Node 24, React, TypeScript, Vite and pnpm 11.25.0. Build/test independently:
 
 ```sh
 ./mvnw -B -ntp -pl backend/places-service -am verify
