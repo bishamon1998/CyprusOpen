@@ -3,6 +3,7 @@ import { ArrowUpRight, Navigation, Search, Trees } from "lucide-react";
 import { type MapLine, MapView } from "../components/map/MapView";
 import { useMapLabels } from "../components/map/useMapLabels";
 import { PageTitle } from "../components/PageTitle";
+import { SegmentedControl } from "../components/SegmentedControl";
 import {
   ExternalLink,
   NearestFirst,
@@ -26,7 +27,7 @@ import { useBrowserLocation } from "../hooks/useBrowserLocation";
 import { useI18n } from "../i18n";
 import { type MessageKey } from "../locales";
 import { ccByLicenseUrl, natureSourceUrl, osmCopyrightUrl } from "../sources";
-import { type Kind, kinds, type NatureSite, useNature } from "./api";
+import { type Kind, kinds, type NatureSite, type PhotoCredit, useNature } from "./api";
 import "./nature.css";
 
 const PAGE = 30;
@@ -44,11 +45,16 @@ const filterLabels: Record<Kind, MessageKey> = {
 /** Marker and list symbols; the colour comes from the "tone-…" class. */
 const symbols: Record<Kind, string> = { picnic: "♣", camping: "▲", trail: "↝" };
 
+// The query changes with the photo, so a cached image never gets another one's credit.
+const photoUrl = (siteId: string, position: number, photo: PhotoCredit) =>
+  `/api/v1/nature/photos/${encodeURIComponent(siteId)}/${position}?v=${encodeURIComponent(photo.pageUrl ?? "")}`;
+
 export default function Nature() {
   const { t, language } = useI18n();
   const results = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<Kind | "all">("all");
+  const [view, setView] = useState<"list" | "photos">("list");
   const [shown, setShown] = useState(PAGE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { position, locating, locationError, locate, clearLocation } = useBrowserLocation();
@@ -74,7 +80,15 @@ export default function Nature() {
     ? [...matching].sort((a, b) => distance(position, a) - distance(position, b))
     : matching;
   const selected = sites.find((site) => site.id === selectedId);
-  const photos = (selected && query.data?.photos?.[selected.id]) || [];
+  const photosOf = (site: NatureSite) => query.data?.photos?.[site.id] ?? [];
+  const photos = selected ? photosOf(selected) : [];
+  /** The photos-only view, for choosing a place by eye. */
+  const pictures =
+    view === "photos"
+      ? sorted.flatMap((site) =>
+          photosOf(site).map((photo, position) => ({ site, src: photoUrl(site.id, position, photo) })),
+        )
+      : [];
 
   const points = useMemo(
     () =>
@@ -190,6 +204,19 @@ export default function Nature() {
                 {t("natureNoMatches")}
               </ResultsMessage>
             )}
+            {matching.length > 0 && (
+              <div className="nature-view">
+                <SegmentedControl
+                  label={t("natureView")}
+                  value={view}
+                  options={[
+                    { value: "list", label: t("natureList") },
+                    { value: "photos", label: t("naturePhotos") },
+                  ]}
+                  onChange={setView}
+                />
+              </div>
+            )}
             {selected && (
               <SelectedResult
                 label={t(kindLabels[selected.kind])}
@@ -202,8 +229,7 @@ export default function Nature() {
                       {photos.map((photo, position) => (
                         <figure key={position} className="nature-photo">
                           <img
-                            // The query changes with the photo, so a cached image never gets another one's credit.
-                            src={`/api/v1/nature/photos/${encodeURIComponent(selected.id)}/${position}?v=${encodeURIComponent(photo.pageUrl ?? "")}`}
+                            src={photoUrl(selected.id, position, photo)}
                             alt={t("naturePhotoAlt", { name: name(selected) })}
                             loading="lazy"
                           />
@@ -241,20 +267,40 @@ export default function Nature() {
                 </a>
               </SelectedResult>
             )}
-            <ol className="result-list" aria-label={t("natureSites")}>
-              {sorted.slice(0, shown).map((site) => (
-                <ResultRow
-                  key={site.id}
-                  icon={symbols[site.kind]}
-                  tone={site.kind}
-                  title={name(site)}
-                  details={[detail(site)]}
-                  selected={selected?.id === site.id}
-                  onSelect={() => choose(site.id)}
-                />
-              ))}
-            </ol>
-            {sorted.length > shown && <ShowMore onClick={() => setShown((count) => count + PAGE)} />}
+            {view === "photos" ? (
+              <>
+                {matching.length > 0 && pictures.length === 0 && (
+                  <ResultsMessage kind="empty">{t("naturePhotosNone")}</ResultsMessage>
+                )}
+                <ul className="nature-pictures" aria-label={t("naturePhotos")}>
+                  {pictures.map(({ site, src }) => (
+                    <li key={src}>
+                      <button aria-pressed={selected?.id === site.id} onClick={() => choose(site.id)}>
+                        <img src={src} alt="" loading="lazy" />
+                        <span>{name(site)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <ol className="result-list" aria-label={t("natureSites")}>
+                  {sorted.slice(0, shown).map((site) => (
+                    <ResultRow
+                      key={site.id}
+                      icon={symbols[site.kind]}
+                      tone={site.kind}
+                      title={name(site)}
+                      details={[detail(site)]}
+                      selected={selected?.id === site.id}
+                      onSelect={() => choose(site.id)}
+                    />
+                  ))}
+                </ol>
+                {sorted.length > shown && <ShowMore onClick={() => setShown((count) => count + PAGE)} />}
+              </>
+            )}
           </ResultsPanel>
         </ToolLayout>
         <SourceAttribution
