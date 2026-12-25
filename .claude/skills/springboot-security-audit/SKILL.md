@@ -1,6 +1,6 @@
 ---
 name: springboot-security-audit
-description: Security audit of a Java Spring Boot application - finds exploitable holes in code, Spring Security config, actuator, properties, dependencies (CVE), secrets and Docker/compose, and reports them with file, line, attack path and fix. Use whenever the user asks to check a Spring Boot or Java backend for vulnerabilities, holes, security, OWASP, CVE, leaks or hardening, wants a pentest-style code review, or asks whether an endpoint, login, upload or dependency is safe, even if they never say "audit". Also for Russian requests such as "проверь безопасность", "найди дыры", "проверь на уязвимости", "аудит безопасности".
+description: Security audit of a Java Spring Boot application - finds exploitable holes in code, Spring Security config, actuator, properties, dependencies (CVE), secrets and Docker/compose, and reports them with file, line, attack path and fix. Use whenever the user asks to check a Spring Boot or Java backend for vulnerabilities, holes, security, OWASP, CVE, leaks or hardening, wants a pentest-style code review, or asks whether an endpoint, login, upload or dependency is safe, even if they never say "audit". Also for Russian requests such as "проверь безопасность", "найди дыры", "проверь на уязвимости", "аудит безопасности". Covers the backend only; for a whole project or site use it together with frontend-security-audit.
 license: MIT
 allowed-tools: Read, Glob, Grep, Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(git show:*), Bash(git ls-files:*)
 ---

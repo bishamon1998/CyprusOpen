@@ -1,6 +1,6 @@
 ---
 name: make-it-good
-description: Run every skill of this project one after another - security audit, optimization, backend and frontend refactoring, and any skill added later - fix what they find and open one pull request. Use whenever the user writes "сделай хорошо", alone or with a target such as "сделай хорошо NatureParser" or "сделай хорошо фронт", or asks to run all skills at once ("прогони все скиллы", "make it good"). Not when the phrase is only part of another request, such as "сделай хорошо читаемый график", and not when one kind of work is asked for (only faster, only safer, only cleaner) - use that skill directly.
+description: Run every skill of this project one after another - security audit, optimization and refactoring of the backend and the frontend, and any skill added later - fix what they find and open one pull request. Use whenever the user writes "сделай хорошо", alone or with a target such as "сделай хорошо NatureParser" or "сделай хорошо фронт", or asks to run all skills at once ("прогони все скиллы", "make it good"). Not when the phrase is only part of another request, such as "сделай хорошо читаемый график", and not when one kind of work is asked for (only faster, only safer, only cleaner) - use that skill directly.
 ---
 
 # Make it good
@@ -27,7 +27,7 @@ the Skill tool when its turn comes and follow it as written; do not work from me
 
 | # | Skill | Why here |
 | --- | --- | --- |
-| 1 | `springboot-security-audit` | Its fixes matter most and change behavior, so the later steps must see them. Here the user has asked for the fixes, not only for the report: fix the findings, each with a test. |
+| 1 | `springboot-security-audit`, `frontend-security-audit` | Their fixes matter most and change behavior, so the later steps must see them. Here the user has asked for the fixes, not only for the report: fix the findings, each with a test. |
 | 2 | `optimize-code` | May change the shape of the code, so it comes before cleaning up. |
 | 3 | `refactor-java`, `refactor-frontend` | Clean up code that has reached its final shape. |
 | – | any other skill | Before step 3 if it changes behavior, after it if it only checks or describes. |
