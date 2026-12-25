@@ -83,3 +83,10 @@ databaseChangeLog:
         - sqlFile:
             path: nature-photo-routes.sql
             relativeToChangelogFile: true
+  - changeSet:
+      id: 13-nature-photo-recheck
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photo-recheck.sql
+            relativeToChangelogFile: true

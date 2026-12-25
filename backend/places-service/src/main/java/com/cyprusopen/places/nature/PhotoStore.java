@@ -1,5 +1,7 @@
 package com.cyprusopen.places.nature;
 
+import static com.cyprusopen.places.nature.NatureConstants.PHOTOS_PER_SITE;
+
 import com.cyprusopen.places.PlacesDatabase;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -10,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.DependsOn;
@@ -36,11 +39,16 @@ class PhotoStore {
     }
 
     /**
-     * Replaces the photos of a site, in the given order. A site without photos keeps one row with no image, which
-     * records that it was checked. Positions are overwritten before the surplus is removed, so a reader never
-     * finds the site empty in between.
+     * Stores the photos found for a site, in the given order. Photos stored earlier but not found this time follow
+     * them while there is room: a busy Commons may answer with an incomplete list. A site without photos keeps one
+     * row with no image, which records that it was checked. Positions are overwritten before the surplus is
+     * removed, so a reader never finds the site empty in between.
      */
-    void save(String siteId, List<PhotoClient.Photo> photos, Instant checkedAt) {
+    void save(String siteId, List<PhotoClient.Photo> found, Instant checkedAt) {
+        var pages = found.stream().map(PhotoClient.Photo::pageUrl).collect(Collectors.toSet());
+        var photos = Stream.concat(found.stream(),
+                        stored(siteId).stream().filter(photo -> !pages.contains(photo.pageUrl())))
+                .limit(PHOTOS_PER_SITE).toList();
         for (var position = 0; position < Math.max(1, photos.size()); position++) {
             var photo = position < photos.size() ? photos.get(position) : null;
             jdbc.sql("""
@@ -63,6 +71,17 @@ class PhotoStore {
         }
         jdbc.sql("DELETE FROM nature_photos WHERE site_id = :site AND position >= :count")
                 .param("site", siteId).param("count", Math.max(1, photos.size())).update();
+    }
+
+    private List<PhotoClient.Photo> stored(String siteId) {
+        return jdbc.sql("""
+                SELECT image, author, license, license_url, page_url FROM nature_photos
+                WHERE site_id = :site AND image IS NOT NULL ORDER BY position
+                """)
+                .param("site", siteId)
+                .query((rs, row) -> new PhotoClient.Photo(rs.getBytes("image"), rs.getString("author"),
+                        rs.getString("license"), rs.getString("license_url"), rs.getString("page_url")))
+                .list();
     }
 
     /** Credits of the stored photos by site id; the index in each list is the photo's position. */
