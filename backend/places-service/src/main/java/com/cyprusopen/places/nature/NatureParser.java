@@ -10,6 +10,7 @@ import static com.cyprusopen.places.nature.NatureConstants.TRAIL_NAME_CUT_BYTES;
 
 import com.cyprusopen.common.geo.CyprusBounds;
 import com.cyprusopen.common.xml.XmlDocumentReader;
+import com.cyprusopen.places.CsvTable;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -62,11 +63,11 @@ class NatureParser {
         var sites = new ArrayList<NatureSnapshot.Site>();
         sites.addAll(picnicSites(placemarks(files.picnic())));
         sites.addAll(campingSites(placemarks(unzipKml(files.campingKmz())),
-                catalogue(files.campingCatalogue(), CAMPING_NAME)));
+                CsvTable.read(files.campingCatalogue(), List.of(CAMPING_NAME))));
         // Full Greek trail names: the starting points layer and the catalogue of trails in the state forests.
         var fullNames = new ArrayList<String>();
         placemarks(files.trailStarts()).forEach(start -> fullNames.add(start.attribute("LAYER")));
-        catalogue(files.trailCatalogue(), TRAIL_NAME).forEach(row -> fullNames.add(row.get(TRAIL_NAME)));
+        CsvTable.read(files.trailCatalogue(), List.of(TRAIL_NAME)).forEach(row -> fullNames.add(row.get(TRAIL_NAME)));
         fullNames.removeIf(name -> name == null || name.isBlank());
         sites.addAll(trails(placemarks(files.trailRoutes()), fullNames));
         for (var kind : List.of("picnic", "camping", "trail")) {
@@ -237,44 +238,6 @@ class NatureParser {
             throw new IllegalArgumentException("Invalid KMZ", invalid);
         }
         throw new IllegalArgumentException("KMZ without KML");
-    }
-
-    /** Rows of a small comma-separated file with a header line and optional double quotes. */
-    private static List<Map<String, String>> catalogue(byte[] csv, String nameColumn) {
-        var lines = new String(csv, StandardCharsets.UTF_8).replace("﻿", "").split("\\r?\\n");
-        var header = fields(lines[0]);
-        if (!header.contains(nameColumn)) throw new IllegalArgumentException("Catalogue without " + nameColumn);
-        var rows = new ArrayList<Map<String, String>>();
-        for (int i = 1; i < lines.length; i++) {
-            if (lines[i].isBlank()) continue;
-            var values = fields(lines[i]);
-            var row = new HashMap<String, String>();
-            for (int c = 0; c < Math.min(header.size(), values.size()); c++) row.put(header.get(c), values.get(c).strip());
-            rows.add(row);
-        }
-        return rows;
-    }
-
-    private static List<String> fields(String line) {
-        var fields = new ArrayList<String>();
-        var field = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            if (c == '"' && quoted && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                field.append('"');
-                i++;
-            } else if (c == '"') {
-                quoted = !quoted;
-            } else if (c == ',' && !quoted) {
-                fields.add(field.toString());
-                field.setLength(0);
-            } else {
-                field.append(c);
-            }
-        }
-        fields.add(field.toString());
-        return fields;
     }
 
     /** A possibly cut Greek trail name, completed when exactly one fuller name starts with it, else marked "…". */
