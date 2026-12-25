@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BarChart, HeatmapChart, LineChart } from "echarts/charts";
 import {
   GridComponent,
@@ -32,9 +32,14 @@ const baseOption: ChartOption = {
   animationEasing: "cubicOut",
 };
 
+/** About a phone screen: a chart is ready before it is scrolled into view. */
+const DRAW_AHEAD = "600px";
+
 /**
  * Responsive ECharts canvas. The caller supplies the option; this component owns
  * initialization, resizing and disposal. `label` is the accessible description.
+ * A chart is drawn when it comes near the screen: the statistics page has over twenty, and
+ * drawing them all at once keeps a phone busy for more than a second.
  */
 export default function Chart({
   option,
@@ -47,9 +52,22 @@ export default function Chart({
 }) {
   const element = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
+  const [near, setNear] = useState(false);
 
   useEffect(() => {
-    if (!element.current) return;
+    if (near || !element.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+      },
+      { rootMargin: `${DRAW_AHEAD} 0px` },
+    );
+    observer.observe(element.current);
+    return () => observer.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    if (!near || !element.current) return;
     const instance = echarts.init(element.current, null, { renderer: "svg" });
     chart.current = instance;
     const observer = new ResizeObserver(() => instance.resize());
@@ -59,11 +77,11 @@ export default function Chart({
       instance.dispose();
       chart.current = null;
     };
-  }, []);
+  }, [near]);
 
   useEffect(() => {
     chart.current?.setOption({ ...baseOption, ...option }, true);
-  }, [option]);
+  }, [near, option]);
 
   return (
     <div

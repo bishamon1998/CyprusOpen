@@ -409,6 +409,13 @@ async function main() {
     ]) {
       await page.getByRole("img", { name: chart, exact: true }).waitFor();
     }
+    // Charts are drawn only near the screen; all at once they would keep a phone busy for over a second.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator(".chart svg").first().waitFor();
+    const lastChart = page.locator(".chart").last();
+    assert.equal(await lastChart.locator("svg").count(), 0, "A chart far below is not drawn yet");
+    await lastChart.scrollIntoViewIfNeeded();
+    await lastChart.locator("svg").waitFor();
     await page.getByRole("radio", { name: "Weddings" }).click();
     await page.getByRole("img", { name: "Cyprus calendar: Weddings" }).waitFor();
     // A folded category hides its charts and stays folded after a reload.
