@@ -11,7 +11,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,12 +34,18 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Imports trimmed copies of the real Department of Forests files (four picnic site points of which two are one site,
- * the six camping sites, three trails in six route placemarks) and serves them.
+ * the six camping sites, five trails in eight route placemarks) and serves them.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 class NatureApiIT {
     static final AtomicReference<String> mode = new AtomicReference<>("ok");
+    /** This many next photo searches answer that Commons is too busy. */
+    static final AtomicInteger busy = new AtomicInteger();
+    /** Where the photo source has its files. */
+    static volatile double[] filesAt = {0, 0};
+    /** First and last id of those files. */
+    static volatile int[] files = {1, 6};
     static final HttpServer upstream;
 
     static {
@@ -61,6 +72,45 @@ class NatureApiIT {
                 }
                 exchange.close();
             });
+            var photo = new byte[] {(byte) 0xFF, (byte) 0xD8, 1, 2, 3};
+            upstream.createContext("/commons/", exchange -> {
+                var base = "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/";
+                var search = exchange.getRequestURI().getPath().endsWith("api.php");
+                var query = String.valueOf(exchange.getRequestURI().getQuery());
+                byte[] body;
+                if (!search) {
+                    body = photo;
+                } else if (query.contains("list=geosearch")) {
+                    // Files at the end of the Pipis trail, far from its start, and one too far from any trail.
+                    body = """
+                            {"query":{"geosearch":[{"pageid":99,"lat":35.5,"lon":33.9},%s]}}
+                            """.formatted(IntStream.rangeClosed(files[0], files[1])
+                                    .mapToObj(id -> "{\"pageid\":%d,\"lat\":%s,\"lon\":%s}"
+                                            .formatted(id, filesAt[0] + id * 0.0001, filesAt[1]))
+                                    .collect(Collectors.joining(","))).getBytes(StandardCharsets.UTF_8);
+                } else {
+                    // Usable photos, not in the order asked for.
+                    assertThat(query).contains("pageids=" + IntStream.rangeClosed(files[0], files[1])
+                            .mapToObj(String::valueOf).collect(Collectors.joining("|")) + "&");
+                    var pages = IntStream.rangeClosed(files[0], files[1]).map(id -> files[0] + files[1] - id).mapToObj(id -> """
+                            {"pageid":%d,"imageinfo":[{"mime":"image/jpeg","thumburl":"%s%d.jpg",
+                              "descriptionurl":"https://commons.wikimedia.org/wiki/File:%d.jpg","extmetadata":{
+                              "Artist":{"value":"<a href='x'>Maria &amp; co</a> %d"},
+                              "LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}
+                            """.formatted(id, base, id, id, id)).collect(Collectors.joining(","));
+                    body = ("{\"query\":{\"pages\":[" + pages + "]}}").getBytes(StandardCharsets.UTF_8);
+                }
+                if (search && busy.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
+                    body = "{\"error\":{\"code\":\"cirrussearch-too-busy-error\"}}".getBytes(StandardCharsets.UTF_8);
+                }
+                if (mode.get().equals("limited")) {
+                    exchange.sendResponseHeaders(429, -1);
+                } else {
+                    exchange.sendResponseHeaders(200, body.length);
+                    exchange.getResponseBody().write(body);
+                }
+                exchange.close();
+            });
             upstream.start();
         } catch (IOException error) {
             throw new ExceptionInInitializerError(error);
@@ -75,6 +125,13 @@ class NatureApiIT {
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
         registry.add("nature.files-url", () -> "http://127.0.0.1:" + upstream.getAddress().getPort() + "/files/");
+        registry.add("nature.photos.api-url",
+                () -> "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/api.php");
+        registry.add("nature.photos.image-url-prefix",
+                () -> "http://127.0.0.1:" + upstream.getAddress().getPort() + "/commons/");
+        registry.add("nature.photos.delay", () -> "0s");
+        registry.add("nature.photos.retry-delay", () -> "0s");
+        registry.add("nature.photos.pass-pause", () -> "0s");
         registry.add("parking.datasource.url", () -> postgres.getJdbcUrl()
                 + (postgres.getJdbcUrl().contains("?") ? "&" : "?") + "currentSchema=parking");
         registry.add("parking.datasource.username", postgres::getUsername);
@@ -91,6 +148,9 @@ class NatureApiIT {
     private NatureSync sync;
 
     @Autowired
+    private PhotoSync photoSync;
+
+    @Autowired
     private JdbcClient jdbc;
 
     @AfterAll
@@ -101,7 +161,79 @@ class NatureApiIT {
     @BeforeEach
     void emptyStoreAndHealthySource() {
         jdbc.sql("DELETE FROM nature_sites").update();
+        jdbc.sql("DELETE FROM nature_photos").update();
         mode.set("ok");
+    }
+
+    @Test
+    void downloadsPhotosAlongTheTrailWithCreditsAndResumesAfterTheRateLimit() throws Exception {
+        assertThat(sync.refresh()).isEqualTo(RefreshResult.UPDATED);
+        var trail = site(get().get("sites"), "Pipis");
+        filesAt = northernmost(trail);
+        // Two more usable photos than a site keeps.
+        files = new int[] {1, 22};
+        // More than the search radius from the start, so only a search along the route finds the files.
+        assertThat(filesAt[0] - trail.get("latitude").asDouble()).isGreaterThan(0.006);
+        mode.set("limited");
+        assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UNAVAILABLE);
+        assertThat(get().get("photos").size()).isZero();
+
+        mode.set("ok");
+        busy.set(3);
+        assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UPDATED);
+        assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UNCHANGED);
+        var response = get();
+        assertThat(response.get("photos").has(site(response.get("sites"), "Rizoelia").get("id").asString())).isFalse();
+        var id = trail.get("id").asString();
+        var photos = response.get("photos").get(id);
+        assertThat(photos.size()).isEqualTo(20);
+        assertThat(photos.get(0).get("author").asString()).isEqualTo("Maria & co 1");
+        assertThat(photos.get(19).get("author").asString()).isEqualTo("Maria & co 20");
+        var image = photo(id, 19);
+        assertThat(image.statusCode()).isEqualTo(200);
+        assertThat(image.body()).startsWith((byte) 0xFF, (byte) 0xD8);
+        assertThat(photo(id, 20).statusCode()).isEqualTo(404);
+
+        // A later check that finds only one other photo puts it first and keeps the stored ones.
+        files = new int[] {23, 23};
+        checkAgain();
+        assertThat(authors(id)).hasSize(20).startsWith("Maria & co 23", "Maria & co 1").endsWith("Maria & co 19");
+        // One that finds nothing changes nothing.
+        filesAt = new double[] {0, 0};
+        checkAgain();
+        assertThat(authors(id)).hasSize(20).startsWith("Maria & co 23");
+        assertThat(photo(id, 19).body()).startsWith((byte) 0xFF, (byte) 0xD8);
+    }
+
+    private void checkAgain() {
+        jdbc.sql("UPDATE nature_photos SET checked_at = TIMESTAMPTZ '1970-01-01 00:00:00+00'").update();
+        assertThat(photoSync.refresh()).isEqualTo(RefreshResult.UPDATED);
+    }
+
+    private List<String> authors(String siteId) throws Exception {
+        var authors = new ArrayList<String>();
+        get().get("photos").get(siteId).forEach(photo -> authors.add(photo.get("author").asString()));
+        return authors;
+    }
+
+    private static double[] northernmost(JsonNode trail) {
+        var found = new double[] {0, 0};
+        for (var line : trail.get("route")) {
+            for (var point : line) {
+                if (point.get(0).asDouble() > found[0]) {
+                    found = new double[] {point.get(0).asDouble(), point.get(1).asDouble()};
+                }
+            }
+        }
+        return found;
+    }
+
+    private HttpResponse<byte[]> photo(String siteId, int position) throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            return client.send(HttpRequest.newBuilder(URI.create(
+                    "http://localhost:" + port + "/api/v1/nature/photos/" + siteId + "/" + position)).build(),
+                    HttpResponse.BodyHandlers.ofByteArray());
+        }
     }
 
     @Test
@@ -133,7 +265,9 @@ class NatureApiIT {
 
         // Four route pieces of the sea caves trail are one trail; Pipis keeps its 23 lines.
         assertThat(names(sites, "trail")).containsExactly("Kakokefakos Mantra Kambiou", "Pipis",
-                "Ayioi Anargyroi - Sea Caves");
+                "Ayioi Anargyroi - Sea Caves", "Afroditi", "Afroditi (KG)");
+        // Two trails share the name Aphrodite, 160 km apart: one in Akamas, one at Cape Greco.
+        assertThat(sites.findValues("greekName").stream().filter(name -> name.asString("").equals("Αφροδίτη"))).hasSize(2);
         var caves = site(sites, "Ayioi Anargyroi - Sea Caves");
         assertThat(caves.get("greekName").asString()).isEqualTo("Άγιοι Ανάργυροι - Θαλασσινές Σπηλιές");
         assertThat(caves.get("route").size()).isEqualTo(4);

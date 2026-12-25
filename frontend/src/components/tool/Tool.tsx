@@ -172,12 +172,14 @@ export function SelectedResult({
   title,
   detail,
   lang,
+  media,
   children,
 }: {
   label: string;
   title: string;
   detail?: string;
   lang?: string;
+  media?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -185,6 +187,7 @@ export function SelectedResult({
       <span>{label}</span>
       <h3 lang={lang}>{title}</h3>
       {detail && <p lang={lang}>{detail}</p>}
+      {media}
       <div className="selected-result-actions">{children}</div>
     </div>
   );

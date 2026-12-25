@@ -62,3 +62,38 @@ databaseChangeLog:
         - sqlFile:
             path: recycling.sql
             relativeToChangelogFile: true
+  - changeSet:
+      id: 10-nature-photos
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photos.sql
+            relativeToChangelogFile: true
+  - changeSet:
+      id: 11-nature-photo-gallery
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photo-gallery.sql
+            relativeToChangelogFile: true
+  - changeSet:
+      id: 12-nature-photo-routes
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photo-routes.sql
+            relativeToChangelogFile: true
+  - changeSet:
+      id: 13-nature-photo-recheck
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photo-recheck.sql
+            relativeToChangelogFile: true
+  - changeSet:
+      id: 14-nature-photo-limit
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photo-limit.sql
+            relativeToChangelogFile: true

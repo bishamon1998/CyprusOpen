@@ -8,6 +8,14 @@ public interface RefreshJob {
     /** Key of this job's schedule in {@code cyprus-open-refresh.properties}. */
     String name();
 
+    /**
+     * True for a job that runs for many minutes, mostly waiting: it then does not hold up the other jobs, which
+     * otherwise run one at a time.
+     */
+    default boolean longRunning() {
+        return false;
+    }
+
     /** Whether stored data is missing or too old, so the job should also run right after start-up. */
     boolean needsInitialRun();
 
