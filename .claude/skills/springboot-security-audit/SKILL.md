@@ -55,7 +55,7 @@ Trace every candidate from the source of the data to the dangerous call. Read th
 python3 ${CLAUDE_SKILL_DIR}/scripts/check_deps.py /tmp/deps.txt --project <project-root>
 ```
 
-Delete an old `/tmp/deps.txt` first, since Maven appends. The script sends library names and versions to osv.dev and leaves out the project's own modules. If the list holds other private libraries, look at `--dry-run` first and leave them out with `--exclude-group`. If the build cannot run here, use the versions the Spring Boot BOM manages.
+Delete an old `/tmp/deps.txt` first, since Maven appends. The script sends library names and versions to osv.dev and leaves out the project's own modules. If the list holds other private libraries, look at `--dry-run` first and leave them out with `--exclude-group`. Exit code 1 means that vulnerabilities were found, 2 that nothing was checked. If the build cannot run here, use the versions the Spring Boot BOM manages.
 
 Then look for newer advisories of the Spring projects in use at https://spring.io/security, as databases lag behind. For each CVE read the advisory's conditions and check them against the code: "affected version" and "exploitable here" are different statements, and the report says which one holds.
 
