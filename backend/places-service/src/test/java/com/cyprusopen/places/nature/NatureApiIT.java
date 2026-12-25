@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Imports trimmed copies of the real Department of Forests files (four picnic site points of which two are one site,
- * the six camping sites, three trails in six route placemarks) and serves them.
+ * the six camping sites, five trails in eight route placemarks) and serves them.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -170,8 +170,8 @@ class NatureApiIT {
         assertThat(sync.refresh()).isEqualTo(RefreshResult.UPDATED);
         var trail = site(get().get("sites"), "Pipis");
         filesAt = northernmost(trail);
-        // Six usable photos, one more than a site keeps.
-        files = new int[] {1, 6};
+        // Two more usable photos than a site keeps.
+        files = new int[] {1, 22};
         // More than the search radius from the start, so only a search along the route finds the files.
         assertThat(filesAt[0] - trail.get("latitude").asDouble()).isGreaterThan(0.006);
         mode.set("limited");
@@ -186,24 +186,23 @@ class NatureApiIT {
         assertThat(response.get("photos").has(site(response.get("sites"), "Rizoelia").get("id").asString())).isFalse();
         var id = trail.get("id").asString();
         var photos = response.get("photos").get(id);
-        assertThat(photos.size()).isEqualTo(5);
+        assertThat(photos.size()).isEqualTo(20);
         assertThat(photos.get(0).get("author").asString()).isEqualTo("Maria & co 1");
-        assertThat(photos.get(4).get("author").asString()).isEqualTo("Maria & co 5");
-        var image = photo(id, 4);
+        assertThat(photos.get(19).get("author").asString()).isEqualTo("Maria & co 20");
+        var image = photo(id, 19);
         assertThat(image.statusCode()).isEqualTo(200);
         assertThat(image.body()).startsWith((byte) 0xFF, (byte) 0xD8);
-        assertThat(photo(id, 5).statusCode()).isEqualTo(404);
+        assertThat(photo(id, 20).statusCode()).isEqualTo(404);
 
         // A later check that finds only one other photo puts it first and keeps the stored ones.
-        files = new int[] {7, 7};
+        files = new int[] {23, 23};
         checkAgain();
-        assertThat(authors(id)).containsExactly("Maria & co 7", "Maria & co 1", "Maria & co 2", "Maria & co 3",
-                "Maria & co 4");
+        assertThat(authors(id)).hasSize(20).startsWith("Maria & co 23", "Maria & co 1").endsWith("Maria & co 19");
         // One that finds nothing changes nothing.
         filesAt = new double[] {0, 0};
         checkAgain();
-        assertThat(authors(id)).hasSize(5).startsWith("Maria & co 7");
-        assertThat(photo(id, 4).body()).startsWith((byte) 0xFF, (byte) 0xD8);
+        assertThat(authors(id)).hasSize(20).startsWith("Maria & co 23");
+        assertThat(photo(id, 19).body()).startsWith((byte) 0xFF, (byte) 0xD8);
     }
 
     private void checkAgain() {
@@ -266,7 +265,9 @@ class NatureApiIT {
 
         // Four route pieces of the sea caves trail are one trail; Pipis keeps its 23 lines.
         assertThat(names(sites, "trail")).containsExactly("Kakokefakos Mantra Kambiou", "Pipis",
-                "Ayioi Anargyroi - Sea Caves");
+                "Ayioi Anargyroi - Sea Caves", "Afroditi", "Afroditi (KG)");
+        // Two trails share the name Aphrodite, 160 km apart: one in Akamas, one at Cape Greco.
+        assertThat(sites.findValues("greekName").stream().filter(name -> name.asString("").equals("Αφροδίτη"))).hasSize(2);
         var caves = site(sites, "Ayioi Anargyroi - Sea Caves");
         assertThat(caves.get("greekName").asString()).isEqualTo("Άγιοι Ανάργυροι - Θαλασσινές Σπηλιές");
         assertThat(caves.get("route").size()).isEqualTo(4);

@@ -27,18 +27,20 @@ final class NatureConstants {
     static final int TRAIL_NAME_CUT_BYTES = 47;
     /** Points of one picnic site share a name and lie close together; they are shown as one site. */
     static final double SAME_SITE_METRES = 1500;
+    /** Route pieces with one name farther apart than this are different trails, e.g. the two Aphrodite trails. */
+    static final double SAME_TRAIL_METRES = 20_000;
     /** Route lines are simplified to this tolerance (about 6 m), enough for a map at street zoom. */
     static final double ROUTE_TOLERANCE_DEGREES = 0.00006;
 
     static final int PHOTO_RADIUS_METRES = 500;
     /** The widest circle Commons searches. */
     static final int MAX_SEARCH_METRES = 10_000;
-    /** Nearest files looked at per site; some are not usable photos. */
-    static final int PHOTO_CANDIDATES = 20;
+    /** Nearest files looked at per site; some are not usable photos. Commons describes at most 50 files at a time. */
+    static final int PHOTO_CANDIDATES = 50;
     static final int PHOTO_WIDTH = 640;
     static final int MAX_PHOTO_BYTES = 1024 * 1024;
-    static final int MAX_SEARCH_BYTES = 512 * 1024;
-    static final int PHOTOS_PER_SITE = 5;
+    static final int MAX_SEARCH_BYTES = 2 * 1024 * 1024;
+    static final int PHOTOS_PER_SITE = 20;
     /** A pass over the sites stops after this many in a row could not be checked. */
     static final int PHOTO_FAILURES_TO_STOP = 3;
     /** Passes in one run; a further pass is made only when a site failed. */

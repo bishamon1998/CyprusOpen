@@ -90,3 +90,10 @@ databaseChangeLog:
         - sqlFile:
             path: nature-photo-recheck.sql
             relativeToChangelogFile: true
+  - changeSet:
+      id: 14-nature-photo-limit
+      author: cyprus-open
+      changes:
+        - sqlFile:
+            path: nature-photo-limit.sql
+            relativeToChangelogFile: true
