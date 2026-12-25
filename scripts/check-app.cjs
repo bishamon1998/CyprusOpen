@@ -203,6 +203,10 @@ async function main() {
     await page.getByLabel("Gross salary").fill("80000");
     await page.locator(".salary-hint").getByText(/€40,000/).waitFor();
     await page.locator(".salary-result").getByText("€69,853").waitFor();
+    // Without 15 years of non-residence only the 20% exemption is left.
+    await page.getByRole("checkbox", { name: /15 years in a row/ }).uncheck();
+    await page.locator(".salary-hint").getByText(/€8,550/).first().waitFor();
+    await page.locator(".salary-result").getByText("€60,937").waitFor();
     // A mistyped address shows the app's own not-found page with links to every section.
     const mistyped = await page.goto(`${baseUrl}/parkng`);
     assert.equal(mistyped.status(), 404);

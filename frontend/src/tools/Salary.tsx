@@ -4,7 +4,7 @@ import { SegmentedControl } from "../components/SegmentedControl";
 import { SourceLink } from "../components/SourceLink";
 import { useI18n } from "../i18n";
 import { socialInsuranceUrl, taxDepartmentUrl } from "../sources";
-import { netSalary, newResidentExemption, salaryRules } from "./salaryRules";
+import { type Absence, netSalary, newResidentExemption, salaryRules } from "./salaryRules";
 
 type Period = "month" | "year";
 
@@ -16,10 +16,12 @@ export function Salary() {
   const [period, setPeriod] = useState<Period>("month");
   const [payments, setPayments] = useState(12);
   const [newResident, setNewResident] = useState(false);
+  const [longAbsence, setLongAbsence] = useState(true);
+  const absence: Absence = longAbsence ? "long" : "short";
   const value = Number(amount.replace(",", "."));
   const valid = amount.trim() !== "" && Number.isFinite(value) && value >= 0 && value <= 10_000_000;
   const yearly = valid ? (period === "month" ? value * payments : value) : 0;
-  const result = netSalary(yearly, newResident);
+  const result = netSalary(yearly, newResident ? absence : undefined);
   const money = (euros: number, digits = 0) =>
     new Intl.NumberFormat(language, {
       style: "currency",
@@ -86,13 +88,22 @@ export function Salary() {
           />
           <span>{t("newResident")}</span>
         </label>
+        {newResident && result.gross > salaryRules.newResidentHalfAbove && (
+          <label className="salary-check">
+            <input
+              type="checkbox"
+              checked={longAbsence}
+              onChange={(event) => setLongAbsence(event.target.checked)}
+            />
+            <span>{t("newResidentLongAbsence")}</span>
+          </label>
+        )}
         {newResident && (
           <p className="salary-hint" id={`${input}-exemption`}>
-            {newResidentExemption(result.gross) === "half"
+            {newResidentExemption(result.gross, absence) === "half"
               ? t("newResidentHalf", { amount: money(result.exemption), threshold: money(salaryRules.newResidentHalfAbove) })
               : t("newResidentFifth", {
                   amount: money(result.exemption),
-                  threshold: money(salaryRules.newResidentHalfAbove),
                   cap: money(salaryRules.newResidentFifthCap),
                 })}
           </p>

@@ -22,8 +22,10 @@ export const salaryRules = {
   ],
   /**
    * Exemptions for a first job in Cyprus after living abroad (Income Tax Law, article 8(23A) and 8(21A)):
-   * half of the salary for up to 17 years when it is above €55,000 a year, otherwise a fifth of it, at most
-   * €8,550 a year, for up to 7 years. They lower income tax only, not the contributions.
+   * half of the salary for up to 17 years when it is above €55,000 a year and the person was not a Cyprus tax
+   * resident for 15 consecutive years before (10 under the rules before 30 June 2023); otherwise a fifth of it,
+   * at most €8,550 a year, for up to 7 years, after 3 consecutive years of work for a non-Cyprus employer abroad.
+   * They lower income tax only, not the contributions.
    */
   newResidentHalfAbove: 55_000,
   newResidentHalfShare: 0.5,
@@ -31,9 +33,12 @@ export const salaryRules = {
   newResidentFifthCap: 8_550,
 } as const;
 
+/** The new resident's past: "long" is long enough abroad for the 50% exemption, "short" allows only the 20% one. */
+export type Absence = "long" | "short";
+
 /** Which new-resident exemption a yearly gross salary gets. */
-export function newResidentExemption(gross: number): "half" | "fifth" {
-  return gross > salaryRules.newResidentHalfAbove ? "half" : "fifth";
+export function newResidentExemption(gross: number, absence: Absence): "half" | "fifth" {
+  return gross > salaryRules.newResidentHalfAbove && absence === "long" ? "half" : "fifth";
 }
 
 export type SalaryBreakdown = {
@@ -49,15 +54,15 @@ export type SalaryBreakdown = {
 
 const cents = (value: number) => Math.round(value * 100) / 100;
 
-/** Yearly amounts for a yearly gross salary in euros, optionally with the new-resident exemption. */
-export function netSalary(grossPerYear: number, newResident = false): SalaryBreakdown {
+/** Yearly amounts for a yearly gross salary in euros, with the new-resident exemption when an absence is given. */
+export function netSalary(grossPerYear: number, absence?: Absence): SalaryBreakdown {
   const gross = Math.max(0, grossPerYear);
   const rules = salaryRules;
   const socialInsurance = cents(Math.min(gross, rules.socialInsuranceCeiling) * rules.socialInsuranceRate);
   const gesy = cents(Math.min(gross, rules.gesyCeiling) * rules.gesyRate);
-  const exemption = !newResident
+  const exemption = !absence
     ? 0
-    : newResidentExemption(gross) === "half"
+    : newResidentExemption(gross, absence) === "half"
       ? cents(gross * rules.newResidentHalfShare)
       : Math.min(cents(gross * rules.newResidentFifthShare), rules.newResidentFifthCap);
   const deduction = Math.min(socialInsurance + gesy, gross * rules.contributionDeductionShare);

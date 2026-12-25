@@ -501,9 +501,10 @@ export const en = {
   taxDepartment: "Tax Department",
   socialInsuranceServices: "Social Insurance Services",
   newResident: "First job in Cyprus after moving here (new-resident exemption)",
+  newResidentLongAbsence: "I was not a Cyprus tax resident for 15 years in a row before this job",
   newResidentHalf: "Half of the salary, {amount} a year, is free of income tax because it is above {threshold}.",
-  newResidentFifth: "With a salary up to {threshold}, 20% of it is free of income tax, at most {cap} a year: {amount}.",
-  newResidentConditions: "New-resident exemption: 50% for up to 17 years if the salary is above €55,000 and you had not lived in Cyprus for at least 10 years before; otherwise 20%, at most €8,550 a year, for up to 7 years for a first job in Cyprus that started after 26 July 2022, after at least 3 years abroad. Check your case with the Tax Department.",
+  newResidentFifth: "20% of the salary, at most {cap} a year, is free of income tax: {amount}.",
+  newResidentConditions: "New-resident exemption for a first job in Cyprus. 50% for up to 17 years: the salary is above €55,000 a year and you were not a Cyprus tax resident for at least 15 years in a row before (10 years if you started before 30 June 2023 and met the earlier rules). Otherwise 20%, at most €8,550 a year, for up to 7 years: the job started after 26 July 2022 and for at least 3 years in a row before it you worked abroad for an employer that is not a Cyprus tax resident. People returning to Cyprus may have a separate 25% exemption, which is not calculated here. Check your case with the Tax Department.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1014,9 +1015,10 @@ const ru: Messages = {
   taxDepartment: "Налоговый департамент",
   socialInsuranceServices: "Служба социального страхования",
   newResident: "Первая работа на Кипре после переезда (льгота для приезжих)",
+  newResidentLongAbsence: "До этой работы я 15 лет подряд не был(а) налоговым резидентом Кипра",
   newResidentHalf: "Половина зарплаты, {amount} в год, не облагается подоходным налогом, потому что зарплата выше {threshold}.",
-  newResidentFifth: "При зарплате до {threshold} от подоходного налога освобождается 20% от неё, но не больше {cap} в год: {amount}.",
-  newResidentConditions: "Льгота для приезжих: 50% на срок до 17 лет, если зарплата выше 55 000 € и до этого вы не жили на Кипре минимум 10 лет; иначе 20%, но не больше 8 550 € в год, на срок до 7 лет, если первая работа на Кипре началась после 26 июля 2022 года и до неё вы минимум 3 года жили за границей. Свой случай уточните в Налоговом департаменте.",
+  newResidentFifth: "От подоходного налога освобождается 20% зарплаты, но не больше {cap} в год: {amount}.",
+  newResidentConditions: "Льгота для приезжих на первую работу на Кипре. 50% на срок до 17 лет: зарплата выше 55 000 € в год, и до этого вы минимум 15 лет подряд не были налоговым резидентом Кипра (10 лет, если вы начали работать до 30 июня 2023 года и подходили по прежним правилам). Иначе 20%, но не больше 8 550 € в год, на срок до 7 лет: работа началась после 26 июля 2022 года, и до неё вы минимум 3 года подряд работали за границей у работодателя, который не является налоговым резидентом Кипра. Для возвращающихся на Кипр есть отдельная льгота 25%, здесь она не считается. Свой случай уточните в Налоговом департаменте.",
 };
 
 const el: Messages = {
@@ -1523,9 +1525,10 @@ const el: Messages = {
   taxDepartment: "Τμήμα Φορολογίας",
   socialInsuranceServices: "Υπηρεσίες Κοινωνικών Ασφαλίσεων",
   newResident: "Πρώτη εργασία στην Κύπρο μετά από μετεγκατάσταση (απαλλαγή νέων κατοίκων)",
+  newResidentLongAbsence: "Δεν ήμουν φορολογικός κάτοικος Κύπρου για 15 συνεχόμενα χρόνια πριν από αυτή την εργασία",
   newResidentHalf: "Το μισό του μισθού, {amount} τον χρόνο, απαλλάσσεται από φόρο εισοδήματος, επειδή ο μισθός είναι πάνω από {threshold}.",
-  newResidentFifth: "Με μισθό έως {threshold}, το 20% του μισθού απαλλάσσεται από φόρο εισοδήματος, έως {cap} τον χρόνο: {amount}.",
-  newResidentConditions: "Απαλλαγή νέων κατοίκων: 50% για έως 17 χρόνια αν ο μισθός είναι πάνω από 55.000 € και δεν ζούσατε στην Κύπρο για τουλάχιστον 10 χρόνια πριν· αλλιώς 20%, έως 8.550 € τον χρόνο, για έως 7 χρόνια για πρώτη εργασία στην Κύπρο που άρχισε μετά τις 26 Ιουλίου 2022, μετά από τουλάχιστον 3 χρόνια στο εξωτερικό. Επιβεβαιώστε την περίπτωσή σας με το Τμήμα Φορολογίας.",
+  newResidentFifth: "Το 20% του μισθού, έως {cap} τον χρόνο, απαλλάσσεται από φόρο εισοδήματος: {amount}.",
+  newResidentConditions: "Απαλλαγή νέων κατοίκων για πρώτη εργασία στην Κύπρο. 50% για έως 17 χρόνια: ο μισθός είναι πάνω από 55.000 € τον χρόνο και δεν ήσασταν φορολογικός κάτοικος Κύπρου για τουλάχιστον 15 συνεχόμενα χρόνια πριν (10 χρόνια αν αρχίσατε πριν από τις 30 Ιουνίου 2023 και πληρούσατε τους προηγούμενους κανόνες). Αλλιώς 20%, έως 8.550 € τον χρόνο, για έως 7 χρόνια: η εργασία άρχισε μετά τις 26 Ιουλίου 2022 και για τουλάχιστον 3 συνεχόμενα χρόνια πριν εργαζόσασταν στο εξωτερικό για εργοδότη που δεν είναι φορολογικός κάτοικος Κύπρου. Για όσους επιστρέφουν στην Κύπρο υπάρχει ξεχωριστή απαλλαγή 25%, που δεν υπολογίζεται εδώ. Επιβεβαιώστε την περίπτωσή σας με το Τμήμα Φορολογίας.",
 };
 
 export const messages = { en, ru, el };
