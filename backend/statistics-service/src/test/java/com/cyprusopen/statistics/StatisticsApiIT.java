@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.cyprusopen.common.refresh.RefreshResult;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.zaxxer.hikari.HikariDataSource;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -95,6 +96,9 @@ class StatisticsApiIT {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private HikariDataSource pool;
 
     @AfterAll
     static void stopUpstream() {
@@ -210,6 +214,14 @@ class StatisticsApiIT {
         importAll();
         assertThat(cacheControl("/api/v1/statistics/datasets/tourist-arrivals")).isEqualTo("max-age=3600, public");
         assertThat(cacheControl("/api/v1/statistics/datasets")).isEqualTo("no-store");
+    }
+
+    /** Each call once kept its connection for good: after four, the whole module answered 500 until a restart. */
+    @Test
+    void listingDatasetsReturnsItsConnection() throws Exception {
+        var poolSize = pool.getMaximumPoolSize();
+        for (var call = 0; call <= poolSize; call++) get("/api/v1/statistics/datasets", 200);
+        assertThat(pool.getHikariPoolMXBean().getActiveConnections()).isZero();
     }
 
     @Test
