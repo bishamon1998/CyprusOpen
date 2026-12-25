@@ -39,6 +39,8 @@ updates:
       day: monday
       timezone: Asia/Nicosia
     ignore:
+      # The Java version is in the end of this tag (3.9-eclipse-temurin-25), so a Maven update would change it too.
+      - dependency-name: maven
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
