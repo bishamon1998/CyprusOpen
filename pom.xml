@@ -3,7 +3,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.2</version>
+    <version>4.1.4</version>
     <relativePath/>
   </parent>
   <groupId>com.cyprusopen</groupId>
@@ -22,7 +22,7 @@
   <properties>
     <java.version>25</java.version>
     <!-- Must match the Spring Boot parent version above; used to manage the test starter exclusions. -->
-    <spring-boot.version>4.1.2</spring-boot.version>
+    <spring-boot.version>4.1.4</spring-boot.version>
   </properties>
 
   <dependencyManagement>
