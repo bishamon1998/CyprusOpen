@@ -66,9 +66,12 @@ node .claude/skills/frontend-security-audit/scripts/probe.mjs   # from the repos
 It starts `server.mjs` with a stand-in for the backend on free local ports and prints the security headers and which
 paths and methods reach the backend. Needs only `pnpm install`. Then read:
 
-- **Proxy.** Only the listed prefixes may reach the backend, however the path is written. A path that gets out of its
-  prefix is as bad as what it reaches: look at `management.endpoints.web.exposure.include` and the controllers, and take
-  the severity from there.
+- **Proxy.** It compares the start of the path as written and passes `..`, `%2e%2e` and `..;` on. That alone is not a
+  hole: Spring MVC matches the path as written, too. Fourteen spellings of `/api/v1/parking/../../../actuator/health`
+  got 404 or 400 from the real backend in December 2026. Check again when Spring Boot gets a new major version, another
+  proxy stands in between, or a filter in the backend decides by path.
+- **What the backend offers behind the proxy**: `management.endpoints.web.exposure.include` and the controllers. A new
+  internal endpoint must not start with a public prefix.
 - **CSP.** No `unsafe-inline` or `unsafe-eval` in `script-src`, no wildcard hosts. It stops an injected script, but not
   injected HTML such as a fake form, so it lowers the severity of a hole from section 1 and does not remove it.
 - **Express.** Files only from `dist`, no request data in a file path or redirect, no error text in a response.
@@ -100,7 +103,9 @@ git ls-files frontend | grep -iE '\.env|\.pem|\.key|\.map$'
 - **HTML injection**: put `<b id="canary">x</b>` into the value in a local run, open the tooltip or page and look for
   `#canary` in the DOM. No element means no hole. The local stack is described in
   [refactor-frontend](../refactor-frontend/SKILL.md).
-- **Proxy**: `probe.mjs` shows what the backend receives.
+- **Proxy**: `probe.mjs` has only a stand-in for the backend, so `passed on` is a candidate. Send the same path to the
+  local stack with `curl --path-as-is`, and compare with the answer that the backend gives to the inner path directly.
+  Without that content in the answer there is no hole.
 
 ## Fixing, when asked
 
