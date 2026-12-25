@@ -2,6 +2,7 @@ package com.cyprusopen.places.nature;
 
 import static com.cyprusopen.places.nature.NatureConstants.CAMPING_CATALOGUE_FILE;
 import static com.cyprusopen.places.nature.NatureConstants.CAMPING_FILE;
+import static com.cyprusopen.places.nature.NatureConstants.MAX_FILE_BYTES;
 import static com.cyprusopen.places.nature.NatureConstants.PICNIC_FILE;
 import static com.cyprusopen.places.nature.NatureConstants.REFRESH_AFTER;
 import static com.cyprusopen.places.nature.NatureConstants.TRAIL_CATALOGUE_FILE;
@@ -10,27 +11,34 @@ import static com.cyprusopen.places.nature.NatureConstants.TRAIL_STARTS_FILE;
 
 import com.cyprusopen.common.refresh.RefreshJob;
 import com.cyprusopen.common.refresh.RefreshResult;
-import com.cyprusopen.common.http.Upstream;
+import com.cyprusopen.places.FilesClient;
+import java.net.URI;
 import java.time.Clock;
-import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /** Monthly import of picnic sites, camping sites and nature trails; a failure keeps the previous snapshot. */
 @Service
 @Slf4j
-@RequiredArgsConstructor(onConstructor_ = @Autowired)
 class NatureSync implements RefreshJob {
-    private final NatureClient client;
+    private final FilesClient client;
     private final NatureParser parser;
     private final NatureStore store;
     private final Clock clock;
+
+    @Autowired
+    NatureSync(RestClient.Builder builder, @Value("${nature.files-url}") URI folder, NatureParser parser,
+               NatureStore store, Clock clock) {
+        client = new FilesClient(builder, folder, MAX_FILE_BYTES);
+        this.parser = parser;
+        this.store = store;
+        this.clock = clock;
+    }
 
     @Override
     public String name() {
@@ -54,7 +62,8 @@ class NatureSync implements RefreshJob {
             var trailCatalogue = client.file(TRAIL_CATALOGUE_FILE);
             files = new NatureParser.Files(picnic.body(), camping.body(), campingCatalogue.body(),
                     trailRoutes.body(), trailStarts.body(), trailCatalogue.body(),
-                    latest(List.of(picnic, camping, campingCatalogue, trailRoutes, trailStarts, trailCatalogue)));
+                    FilesClient.latest(List.of(picnic, camping, campingCatalogue, trailRoutes, trailStarts,
+                            trailCatalogue)));
         } catch (RestClientException | IllegalArgumentException unavailable) {
             log.warn("Department of Forests files unavailable: {}", unavailable.getMessage());
             return RefreshResult.UNAVAILABLE;
@@ -67,11 +76,5 @@ class NatureSync implements RefreshJob {
             log.warn("Department of Forests files rejected: {}", invalid.getMessage());
             return RefreshResult.INVALID;
         }
-    }
-
-    /** When the source last changed any of the files; null when it sends no Last-Modified. */
-    private static Instant latest(List<Upstream.Response> responses) {
-        return responses.stream().map(Upstream.Response::lastModifiedAt).filter(Objects::nonNull)
-                .max(Comparator.naturalOrder()).orElse(null);
     }
 }
