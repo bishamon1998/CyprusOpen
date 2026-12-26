@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useI18n } from "../i18n";
+import { countryName } from "./series";
 
 /**
  * How a series is measured; decides number formatting in axes, tooltips and summaries.
@@ -85,4 +86,29 @@ export function useValueFormat() {
       }
     };
   }, [t, language]);
+}
+
+export type ChartFormats = ReturnType<typeof useChartFormats>;
+
+/** Everything a statistics card needs to write its texts, numbers and dates in the current language. */
+export function useChartFormats() {
+  const { t, language } = useI18n();
+  const value = useValueFormat();
+  const axis = useAxisFormat();
+  return useMemo(() => {
+    const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+    const day = new Intl.DateTimeFormat(language, { day: "numeric", month: "long" });
+    const month = new Intl.DateTimeFormat(language, { month: "short" });
+    return {
+      t,
+      language,
+      value,
+      axis,
+      decimal,
+      // 2024 is a leap year, so 29 February formats too.
+      date: (monthNumber: number, dayNumber: number) => day.format(new Date(2024, monthNumber - 1, dayNumber)),
+      monthNames: Array.from({ length: 12 }, (_, index) => month.format(new Date(2024, index, 1))),
+      country: (code: string) => (code === "other" ? t("other") : countryName(code, language)),
+    };
+  }, [t, language, value, axis]);
 }

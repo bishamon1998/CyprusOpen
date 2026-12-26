@@ -1,5 +1,5 @@
 import { type MessageKey } from "../locales";
-import { type StatisticCardConfig } from "./StatisticCard";
+import { type StatisticCardConfig } from "./views";
 
 /**
  * Every chart on the Statistics page. A view reads one dataset served by statistics-service

@@ -137,12 +137,14 @@ export function MapView({
         title: name,
         alt: name,
         keyboard: true,
-      }).addTo(group);
+      });
       const tooltip = document.createElement("span");
       tooltip.textContent = name;
       marker.bindTooltip(tooltip).on("click", () => select.current(place.id));
       markers.current.set(place.id, marker);
     }
+    // All at once: a marker added on its own recalculates every cluster.
+    group.addLayers([...markers.current.values()]);
     return () => {
       group.remove();
       markers.current.clear();

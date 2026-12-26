@@ -54,6 +54,13 @@ async function record(browser, route) {
   const sizes = await Promise.all([...scripts].map(async (url) => (await (await context.request.get(url)).body()).length));
   facts.scriptKilobytes = Math.round(sizes.reduce((total, size) => total + size, 0) / 1000);
 
+  // Charts far below are drawn only when they come near the screen. Show them all once before the first screenshot:
+  // drawn while it is taken, they change the smoothing of a few pixels from run to run.
+  await page.setViewportSize({ width: 1280, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+  await page.waitForFunction(() => [...document.querySelectorAll(".chart")].every((chart) => chart.querySelector("svg")));
+  await page.waitForTimeout(900);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
   for (const language of ["ru", "el", "en"]) {
     await page.locator("#language").selectOption(language);
     await save(language);
